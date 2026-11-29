@@ -16,7 +16,7 @@ const std           = @import("std");
 /// Detects files with timestamps in the future
 pub fn checkWrongDates(args: anytype) !bool {
     if ((args[2].*.atime.?.nanoseconds > globals.now.nanoseconds) or
-        (args[2].*.ctime.nanoseconds   > globals.now.nanoseconds)   or
+        (args[2].*.ctime.nanoseconds   > globals.now.nanoseconds) or
         (args[2].*.mtime.nanoseconds   > globals.now.nanoseconds)) {
 
         globals.exit_warning.store(true, .monotonic);

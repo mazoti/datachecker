@@ -61,14 +61,13 @@ pub fn decorate(
         while (iterator.next()) |entry| {
             const cached_stat: std.Io.File.Stat = entry.value_ptr.*;
 
-            if (comptime filter == .Files) {       if (cached_stat.kind != std.Io.File.Kind.file)      continue;  }
+            if (comptime filter == .Files)       { if (cached_stat.kind != std.Io.File.Kind.file)      continue;  }
             if (comptime filter == .Directories) { if (cached_stat.kind != std.Io.File.Kind.directory) continue;  }
-            if (comptime filter == .Both) {        if (cached_stat.kind != std.Io.File.Kind.directory and cached_stat.kind != std.Io.File.Kind.file) continue; }
+            if (comptime filter == .Both)        { if (cached_stat.kind != std.Io.File.Kind.directory and cached_stat.kind != std.Io.File.Kind.file) continue; }
 
             if (file_iterator.ignorePath(entry.key_ptr.*)) continue;
             _ = try process_fn(.{ entry.key_ptr.*, &total_items, &cached_stat });
         }
-
         return;
     }
 
@@ -92,7 +91,6 @@ pub fn decorate(
         // Adds the file or folder to cache
         const stat_tmp: ?std.Io.File.Stat = try file_iterator.fetchStatWithErrorHandling(absolute_path, &total_items);
         if (stat_tmp) |stat| { _ = try process_fn(.{ absolute_path, &total_items, &stat }); }
-        continue;
     }
 }
 

@@ -45,7 +45,6 @@ pub fn checkParallel(total_items: *u64) !bool {
             }
         }
     }
-
     try globals.group.await(io);
     return false;
 }
@@ -67,7 +66,6 @@ pub fn checkSingle(total_items: *u64) !bool {
             },
         };
     }
-
     return false;
 }
 
@@ -77,7 +75,6 @@ void) void {
         globals.semaphore.post(globals.init.io);
         if (defer_clean) globals.init.arena.allocator().free(absolute_path);
     }
-
     _ = func(absolute_path, total_items);
 }
 
@@ -107,7 +104,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     // removes the .cipher_extension
     const input_file: []const u8 = hash_file_path[0..(hash_file_path.len - extension.len - 1)];
     core.hashFile(algorithm, input_file, &calc_hash) catch |err| {
-        if (err == error.FileNotFound) return messageSumMutex(print.err_mt, total_items, 1, i18n.ERROR_READING_FILE,
+        if (err == error.FileNotFound) return messageSumMutex(print.err, total_items, 1, i18n.ERROR_READING_FILE,
             .{input_file});
 
         return core.debugPrintError(err);
@@ -126,20 +123,20 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
 
         globals.clear_cache.store(true, .monotonic);
         output.add(&globals.output_results.integrity_files, config.Status.CHECK, i18n.INTEGRITY_FILES_CHECK, .{input_file, extension}) catch return;
-        return messageSumMutex(print.check_mt, total_items, 1, i18n.INTEGRITY_FILES_CHECK, .{input_file, extension});
+        return messageSumMutex(print.check, total_items, 1, i18n.INTEGRITY_FILES_CHECK, .{input_file, extension});
     }
 
     if (chunk.len != hex_size) {
         globals.exit_error.store(true, .monotonic);
         output.add(&globals.output_results.integrity_files, config.Status.ERROR, i18n.ERROR_READING_FILE, .{hash_file_path}) catch return;
-        return messageSumMutex(print.err_mt, total_items, 1, i18n.ERROR_READING_FILE, .{hash_file_path});
+        return messageSumMutex(print.err, total_items, 1, i18n.ERROR_READING_FILE, .{hash_file_path});
     }
 
     const hash_code_bytes: []u8 = std.fmt.hexToBytes(&hash_code_bytes_buffer, &hash_code) catch |err| switch (err) {
             error.InvalidCharacter => {
                 globals.exit_error.store(true, .monotonic);
                 output.add(&globals.output_results.integrity_files, config.Status.ERROR, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path}) catch return;
-                return messageSumMutex(print.err_mt, total_items, 1, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+                return messageSumMutex(print.err, total_items, 1, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
             },
             else => {
                 globals.exit_error.store(true, .monotonic);
@@ -149,19 +146,18 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
 
     if(std.mem.eql(u8, &calc_hash, hash_code_bytes)) {
         output.add(&globals.output_results.integrity_files, config.Status.OK, i18n.INTEGRITY_FILES_OK, .{input_file, extension}) catch return;
-        return messageSumMutex(print.ok_mt, total_items, 1, i18n.INTEGRITY_FILES_OK, .{input_file, extension});
+        return messageSumMutex(print.ok, total_items, 1, i18n.INTEGRITY_FILES_OK, .{input_file, extension});
     }
 
     globals.exit_error.store(true, .monotonic);
     output.add(&globals.output_results.integrity_files, config.Status.ERROR, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension}) catch return;
-    messageSumMutex(print.err_mt, total_items, 1, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension});
+    messageSumMutex(print.err, total_items, 1, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension});
 }
 
 fn hashSingle(absolute_path: []const u8, total_items: *u64) !bool {
     if (core.getExtensionLowercase(absolute_path)) |lowercase| {
         if (hash_functions_map.get(lowercase)) |func| { _ = try func.single(absolute_path, total_items); }
     }
-
     return false;
 }
 

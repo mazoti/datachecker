@@ -424,9 +424,7 @@ pub fn readExactChunk(reader: *std.Io.File.Reader, size: usize, filepath: []cons
 
 /// Creates a config.json with default values in the same directory of the system
 pub fn createConfig() !void {
-    try print.stdout("\t\t");
-    try print.stdout(i18n.CONFIG_MESSAGE_CREATE);
-    try print.stdout("\x1b[2K\r");
+    try print.stdout("\t\t" ++ i18n.CONFIG_MESSAGE_CREATE ++ "\x1b[2K\r");
     defer {
         print.stdout("\x1b[1A\x1b[1A") catch {};
         print.waitForEnter() catch {};

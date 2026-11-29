@@ -54,14 +54,11 @@ pub fn check(args: anytype) !bool {
         var total_items: u64 = 0;
 
         if (data.MAGIC_NUMBERS.get(lowercase)) |magic_number| {
-
             var file_reader: std.Io.File.Reader = file_check.reader(globals.init.io, globals.buffer[lowercase.len..
                 (lowercase.len + magic_number.len)]);
-
             if (try core.readExactChunk(&file_reader, magic_number.len, args[0], &total_items)) |chunk| {
                 if (!std.mem.eql(u8, chunk, magic_number)) return check_error(i18n.MAGIC_NUMBERS_ERROR, args);
             }
-
             return false;
         }
 
@@ -69,21 +66,16 @@ pub fn check(args: anytype) !bool {
         if (format_config_map.get(lowercase)) |size_start_func| {
             var file_reader: std.Io.File.Reader = file_check.reader(globals.init.io, globals.buffer[lowercase.len..
                 (lowercase.len + size_start_func.size)]);
-
             if (size_start_func.offset > 0) try file_reader.seekTo(size_start_func.offset);
-
             if (try core.readExactChunk(&file_reader, size_start_func.size, args[0], &total_items)) |_| {
                 if (!size_start_func.validator(globals.buffer[lowercase.len..(lowercase.len + size_start_func.size)])) {
                     return check_error(i18n.MAGIC_NUMBERS_ERROR, args);
                 }
-
                 return false;
             }
-
             return check_error(i18n.ERROR_READING_FILE, args);
         }
     }
-
     return false;
 }
 
@@ -215,13 +207,11 @@ fn findType(filepath: []const u8, buffer: []u8) ?[]const u8 {
     defer input_file.close(globals.init.io);
 
     var file_reader: std.Io.File.Reader = input_file.reader(globals.init.io, buffer);
-
     var total_items: u64 = 0;
 
     const chunk_tmp: ?[]const u8 = core.readExactChunk(&file_reader, 16, filepath, &total_items) catch |err| {
         return nullErr(err);
     };
-
     const chunk = chunk_tmp orelse return null;
 
     // Try matching against simple magic numbers of increasing sizes

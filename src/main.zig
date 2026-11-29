@@ -79,10 +79,10 @@ const commands = [_]Command{
 
 /// Stand-alone commands: used when they are the only argument
 pub const help_version_map = FlagMap.initComptime(.{
-    .{ "--config"    , &core.createConfig },
-    .{ "--configure" , &core.createConfig },
-    .{ "config"      , &core.createConfig },
-    .{ "configure"   , &core.createConfig },
+    .{ "--config"    , &core.createConfig  },
+    .{ "--configure" , &core.createConfig  },
+    .{ "config"      , &core.createConfig  },
+    .{ "configure"   , &core.createConfig  },
 
     .{ "--help"      , &print.printHelp    },
     .{ "-?"          , &print.printHelp    },
@@ -124,19 +124,21 @@ fn exitCode() u8 {
 }
 
 /// Common main for all operating systems
-fn commonMain(init: *const std.process.Init) !void {
+fn init(system_init: *const std.process.Init) !void {
     // Accessing command line arguments (arena required):
     var check_directory: []u8 = undefined;
 
-    globals.init = init;
+    globals.init = system_init;
 
     const total_memory: u64 = try std.process.totalSystemMemory();
     const half_memory:  u64 = total_memory / 2;
 
     globals.memory_limit = @intCast(@min(half_memory, std.math.maxInt(usize)));
 
-    globals.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
-    globals.file_writer_stdout_interface = &globals.file_writer_stdout.interface;
+    if(config.COMPTIME_STDOUT) {
+        print.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
+        print.file_writer_stdout_interface = &print.file_writer_stdout.interface;
+    }
 
     globals.file_stats = globals.FileStatMap.init(globals.init.arena.allocator());
     globals.dir_count  = std.StringHashMap(usize).init(globals.init.arena.allocator());
@@ -158,7 +160,7 @@ fn commonMain(init: *const std.process.Init) !void {
     // Prints banner before any processing to provide immediate feedback in slow operations
     try print.banner();
 
-    const args: []const [:0]const u8 = try init.minimal.args.toSlice(globals.init.arena.allocator());
+    const args: []const [:0]const u8 = try globals.init.minimal.args.toSlice(globals.init.arena.allocator());
 
     if (args.len == 1) {
         _ = std.Io.Dir.cwd().statFile(globals.init.io, config.COMPTIME_CONFIG_FILE_NAME, .{}) catch |err| {
@@ -243,8 +245,8 @@ fn commonMain(init: *const std.process.Init) !void {
 
     // Get absolute path of input directory directory
     globals.absolute_input_path = try globals.input_directory.realPathFileAlloc(globals.init.io, ".", globals.init.arena.allocator());
-    globals.now = std.Io.Clock.real.now(globals.init.io);
-    globals.semaphore = std.Io.Semaphore{ .permits = globals.config_parsed.value.MAX_JOBS };
+    globals.now                 = std.Io.Clock.real.now(globals.init.io);
+    globals.semaphore           = std.Io.Semaphore { .permits = globals.config_parsed.value.MAX_JOBS };
 
     // Initializes and add patterns to trie to ignore paths
     if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
@@ -297,12 +299,12 @@ fn loadLocal(config_file: *[]const u8, config_file_path: []const u8, config_pars
     return must_clean;
 }
 
-pub fn main(init: std.process.Init) !void {
+pub fn main(system_init: std.process.Init) !void {
     if (@import("builtin").os.tag == .windows) {
         if (!SetConsoleOutputCP(65001).toBool()) return error.SetConsoleOutputCPFailed;
     }
 
-    commonMain(&init) catch |err| blk:{
+    init(&system_init) catch |err| blk:{
         globals.exit_error.store(true, .monotonic);
         core.debugPrintError(err);
         break :blk;

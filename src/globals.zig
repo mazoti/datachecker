@@ -27,10 +27,6 @@ pub var exit_error:   std.atomic.Value(bool) = .init(false);
 /// Removes all cache entries after changing any file/folder
 pub var clear_cache:  std.atomic.Value(bool) = .init(false);
 
-/// Terminal I/O operations
-pub var file_writer_stdout:           std.Io.File.Writer = undefined;
-pub var file_writer_stdout_interface: *std.Io.Writer      = undefined;
-
 /// Global hash map instance for caching file stats
 pub var file_stats: FileStatMap = undefined;
 
@@ -66,11 +62,6 @@ pub var io_buffer: [config.COMPTIME_IO_BUFFER_SIZE]u8 = undefined;
 
 /// Buffer for storing file paths
 pub var max_path_buffer: [std.fs.max_path_bytes]u8 = undefined;
-
-
-
-
-
 
 pub var ownership_GID: if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) std.AutoHashMapUnmanaged(u32, void)
     else void = if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) .empty else {};

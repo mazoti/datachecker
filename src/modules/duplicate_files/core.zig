@@ -90,8 +90,8 @@ pub fn groupSameFiles(paths: *const std.ArrayList([]const u8), results: *std.Arr
     outer: for (paths.items) |path| {
         for (results.items) |*result| {
             if (try sameFile(path, result.items[0])) {
-                const data: []u8 = try globals.init.arena.allocator().dupe(u8, path);
 
+                const data: []u8 = try globals.init.arena.allocator().dupe(u8, path);
                 errdefer globals.init.arena.allocator().free(data);
                 try result.append(globals.init.arena.allocator(), data);
 
@@ -111,7 +111,6 @@ pub fn groupSameFiles(paths: *const std.ArrayList([]const u8), results: *std.Arr
         var path_list: std.array_list.Aligned([]u8, null) = std.ArrayList([]u8).empty;
 
         const data: []u8 = try globals.init.arena.allocator().dupe(u8, path);
-
         errdefer globals.init.arena.allocator().free(data);
         try path_list.append(globals.init.arena.allocator(), data);
 

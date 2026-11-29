@@ -12,17 +12,17 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const builtin         = @import("builtin");
-const config          = @import("config");
-const globals         = @import("globals");
-const i18n            = @import("i18n");
-const print           = @import("print");
-const std             = @import("std");
+const builtin = @import("builtin");
+const config  = @import("config");
+const globals = @import("globals");
+const i18n    = @import("i18n");
+const print   = @import("print");
+const std     = @import("std");
 
 /// ANSI: move the cursor up two lines.
 const cursor_up_2_lines = "\x1b[2A";
 
-var buffer_arraylist_mutex: std.Io.Mutex = std.Io.Mutex{.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked)};
+var buffer_arraylist_mutex: std.Io.Mutex = if (config.COMPTIME_JSON_OUTPUT) std.Io.Mutex{.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked)} else void;
 
 /// JSON results are collected only when the feature is compiled in *and* the
 /// user asked for an output file. Because the first half is comptime-known,

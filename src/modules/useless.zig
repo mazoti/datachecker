@@ -30,7 +30,7 @@ fn checkTempFiles(args: anytype, remove_file: bool) !void {
     // Checks if filename matches start/end patterns
     for (data.START_END) |pattern| {
         if ((pattern.start.len > 0 and !std.mem.startsWith(u8, filename, pattern.start)) or
-            (pattern.end.len   > 0 and !std.mem.endsWith(  u8, filename, pattern.end))) continue;
+            (pattern.end.len   > 0 and !std.mem.endsWith(u8, filename, pattern.end))) continue;
 
         return warnRemoveFile(args, remove_file);
     }

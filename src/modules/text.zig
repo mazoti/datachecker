@@ -42,7 +42,6 @@ pub fn endOfLine(total_items: *u64) !bool {
     defer fi.deinit();
 
     while (try fi.next(total_items)) |entry| {
-
         const lowercase_extension = core.getExtensionLowercase(entry.path) orelse continue;
 
         if (data.TEXT_EXTENSIONS.has(lowercase_extension)) {
@@ -124,6 +123,5 @@ pub fn utf8Encoding(args: anytype) !bool {
         try output.add(&globals.output_results.utf8_encoding, config.Status.WARNING, i18n.UTF8_ENCODING_WARNING, .{args[0]});
         return print.messageSumReturn(true, args[1], print.warning, i18n.UTF8_ENCODING_WARNING, .{args[0]});
     }
-
     return false;
 }

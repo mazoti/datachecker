@@ -228,7 +228,7 @@ pub const DEFAULT_JSON_CONFIG: []const u8 =
     \\    "FULL_PATH_SIZE":                  true,
     \\        "MAX_FULL_PATH_SIZE":          1024,
     \\    "IGNORE_PATH_PATTERNS":            true,
-    \\        "IGNORE_PATTERNS":             [".git", ".zig-cache", ".gitignore", "zig-out", ".svn", ".hg", "__pycache__", "node_modules" ],
+    \\        "IGNORE_PATTERNS":             [".git", ".zig-cache", ".gitignore", "zig-out", ".svn", ".hg", "__pycache__", "node_modules", "config.json" ],
     \\    "INTEGRITY_FILES_PARALLEL":        true,
     \\    "INTEGRITY_FILES":                 false,
     \\    "LARGE_FILES":                     true,

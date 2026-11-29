@@ -427,6 +427,10 @@ pub fn createConfig() !void {
     try print.stdout("\t\t");
     try print.stdout(i18n.CONFIG_MESSAGE_CREATE);
     try print.stdout("\x1b[2K\r");
+    defer {
+        print.stdout("\x1b[1A\x1b[1A") catch {};
+        print.waitForEnter() catch {};
+    }
 
     _ = std.Io.Dir.cwd().statFile(globals.init.io, config.COMPTIME_CONFIG_FILE_NAME, .{}) catch |err| {
         if (err == error.FileNotFound) {
@@ -438,18 +442,13 @@ pub fn createConfig() !void {
             try file_writer.interface.flush();
 
             try print.alignedOk(i18n.CONFIG_MESSAGE_CREATE);
-            try print.stdout("\x1b[1A\x1b[1A");
-            return print.waitForEnter();
+            return;
         }
 
-        try print.stdout("\x1b[1A\x1b[1A");
-        try print.waitForEnter();
         return err;
     };
 
     try print.stopError(i18n.ERROR_CONFIG_FILE);
-    try print.stdout("\x1b[1A\x1b[1A");
-    return print.waitForEnter();
 }
 
 pub fn init() !void {

@@ -43,11 +43,13 @@ fn warnRemoveFile(args: anytype, remove_file: bool) !void {
     args[1].* += args[2].size;
 
     if (!remove_file) {
+        if (!config.COMPTIME_TEMPORARY_FILES) return;
         globals.exit_warning.store(true, .monotonic);
         try output.add(&globals.output_results.temporary_files, config.Status.WARNING, i18n.TEMPORARY_FILES_WARNING, .{args[0]});
         return print.warning(i18n.TEMPORARY_FILES_WARNING, .{args[0]});
     }
 
+    if (!config.COMPTIME_TEMPORARY_FILES_REMOVE) return;
     globals.clear_cache.store(true, .monotonic);
     try std.Io.Dir.deleteFileAbsolute(globals.init.io, args[0]);
     try output.add(&globals.output_results.temporary_files_remove, config.Status.REMOVED, "\"{s}\"", .{args[0]});
@@ -144,6 +146,8 @@ pub fn legacyFiles(args: anytype) !bool {
 
 /// Scans a directory tree for temporary files
 pub fn temporaryFiles(total_items: *u64) !bool {
+    if (!config.COMPTIME_TEMPORARY_FILES) return;
+
     // Initializes Aho-Corasick trie
     var ac = try ahocorasick.AhoCorasick.init(globals.init.arena.allocator(), &data.CONTAINS);
     defer ac.deinit();
@@ -160,6 +164,8 @@ pub fn temporaryFiles(total_items: *u64) !bool {
 
 /// Scans a directory tree and removes temporary files
 pub fn temporaryRemoveFiles(total_items: *u64) !bool {
+    if (!config.COMPTIME_TEMPORARY_FILES_REMOVE) return;
+
     // Initializes Aho-Corasick trie
     var ac = try ahocorasick.AhoCorasick.init(globals.init.arena.allocator(), &data.CONTAINS);
     defer ac.deinit();

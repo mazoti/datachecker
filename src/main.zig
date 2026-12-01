@@ -3,14 +3,14 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const ahocorasick     = @import("ahocorasick");
-const config          = @import("config");
-const core            = @import("core");
-const globals         = @import("globals");
-const i18n            = @import("i18n");
-const print           = @import("print");
-const output          = @import("output");
-const std             = @import("std");
+const ahocorasick = @import("ahocorasick");
+const config      = @import("config");
+const core        = @import("core");
+const globals     = @import("globals");
+const i18n        = @import("i18n");
+const print       = @import("print");
+const output      = @import("output");
+const std         = @import("std");
 
 /// Changes terminal codepage on Windows
 extern "kernel32" fn SetConsoleOutputCP(wCodePageID: std.os.windows.UINT) callconv(.winapi) std.os.windows.BOOL;
@@ -34,47 +34,47 @@ const Command = struct {
 
 const commands = [_]Command{
     // Checks
-    .{ .name = "compressed"        , .short = "c"    , .run = if (config.COMPTIME_COMPRESSED_FILES)                &core.compressedFiles              else null },
-    .{ .name = "confidential"      , .short = "conf" , .run = if (config.COMPTIME_CONFIDENTIAL_FILES)              &core.confidentialFiles            else null },
-    .{ .name = "debuginfo"         , .short = "di"   , .run = if (config.COMPTIME_DEBUG_INFO)                      &core.debugInfo                    else null },
-    .{ .name = "dirsize"           , .short = "ds"   , .run = if (config.COMPTIME_DIRECTORY_FILE_NAME_SIZE)        &core.dirFileNameSize              else null },
-    .{ .name = "dupchars"          , .short = "dc"   , .run = if (config.COMPTIME_DUPLICATE_CHARS_FILES)           &core.duplicateChars               else null },
-    .{ .name = "duplicate"         , .short = "d"    , .run = if (config.COMPTIME_DUPLICATE_FILES)                 &core.duplicateFiles               else null },
-    .{ .name = "duplicate_mt"      , .short = "dmt"  , .run = if (config.COMPTIME_DUPLICATE_FILES_PARALLEL)        &core.duplicateFilesParallel       else null },
-    .{ .name = "empty_files"       , .short = "ef"   , .run = if (config.COMPTIME_EMPTY_FILES)                     &core.emptyFiles                   else null },
-    .{ .name = "empty_dirs"        , .short = "ed"   , .run = if (config.COMPTIME_EMPTY_DIRECTORIES)               &core.emptyDirectories             else null },
-    .{ .name = "end_of_line"       , .short = "eol"  , .run = if (config.COMPTIME_END_OF_LINE)                     &core.endOfLine                    else null },
-    .{ .name = "files_newer_atime" , .short = "fna"  , .run = if (config.COMPTIME_FILES_NEWER_ATIME)               &core.filesNewerATime              else null },
-    .{ .name = "files_newer_ctime" , .short = "fnc"  , .run = if (config.COMPTIME_FILES_NEWER_CTIME)               &core.filesNewerCTime              else null },
-    .{ .name = "files_newer_mtime" , .short = "fnm"  , .run = if (config.COMPTIME_FILES_NEWER_MTIME)               &core.filesNewerMTime              else null },
-    .{ .name = "files_older_atime" , .short = "foa"  , .run = if (config.COMPTIME_FILES_OLDER_ATIME)               &core.filesOlderATime              else null },
-    .{ .name = "files_older_ctime" , .short = "foc"  , .run = if (config.COMPTIME_FILES_OLDER_CTIME)               &core.filesOlderCTime              else null },
-    .{ .name = "files_older_mtime" , .short = "fom"  , .run = if (config.COMPTIME_FILES_OLDER_MTIME)               &core.filesOlderMTime              else null },
-    .{ .name = "full_path_size"    , .short = "fps"  , .run = if (config.COMPTIME_FULL_PATH_SIZE)                  &core.fullPathSize                 else null },
-    .{ .name = "integrity"         , .short = "i"    , .run = if (config.COMPTIME_INTEGRITY_FILES)                 &core.integrityFiles               else null },
-    .{ .name = "integrity_mt"      , .short = "imt"  , .run = if (config.COMPTIME_INTEGRITY_FILES_PARALLEL)        &core.integrityFilesParallel       else null },
-    .{ .name = "large_files"       , .short = "lf"   , .run = if (config.COMPTIME_LARGE_FILES)                     &core.largeFiles                   else null },
-    .{ .name = "last_access"       , .short = "la"   , .run = if (config.COMPTIME_LAST_ACCESS_FILES)               &core.lastAccess                   else null },
-    .{ .name = "legacy_files"      , .short = "lef"  , .run = if (config.COMPTIME_LEGACY_FILES)                    &core.legacyFiles                  else null },
-    .{ .name = "links"             , .short = "l"    , .run = if (config.COMPTIME_LINKS_SHORTCUTS)                 &core.linksShortcuts               else null },
-    .{ .name = "magic_numbers"     , .short = "mn"   , .run = if (config.COMPTIME_MAGIC_NUMBERS)                   &core.magicNumbers                 else null },
-    .{ .name = "many_items"        , .short = "mi"   , .run = if (config.COMPTIME_MANY_ITEMS_DIRECTORIES)          &core.manyItemsDirectories         else null },
-    .{ .name = "no_extension"      , .short = "ne"   , .run = if (config.COMPTIME_NO_EXTENSION)                    &core.noExtension                  else null },
-    .{ .name = "nonportable_chars" , .short = "nc"   , .run = if (config.COMPTIME_NONPORTABLE_CHARS)               &core.nonPortableChars             else null },
-    .{ .name = "one_item_dir"      , .short = "oid"  , .run = if (config.COMPTIME_ONE_ITEM_DIRECTORIES)            &core.oneItemDirectories           else null },
-    .{ .name = "ownerships_permissions" , .short = "op"  , .run = if (config.COMPTIME_OWNERSHIPS_PERMISSIONS)      &core.ownershipsPermissions        else null },
-    .{ .name = "parse_files"       , .short = "pf"   , .run = if (config.COMPTIME_PARSE_FILES)                     &core.parseFiles                   else null },
-    .{ .name = "temp_files"        , .short = "tf"   , .run = if (config.COMPTIME_TEMPORARY_FILES)                 &core.temporaryFiles               else null },
-    .{ .name = "utf8"              , .short = "u"    , .run = if (config.COMPTIME_UTF8_ENCODING)                   &core.utf8Encoding                 else null },
-    .{ .name = "wrong_dates"       , .short = "wd"   , .run = if (config.COMPTIME_WRONG_DATES)                     &core.wrongDates                   else null },
+    .{ .name = "compressed"             , .short = "c"    , .run = if (config.COMPTIME_COMPRESSED_FILES)                &core.compressedFiles              else null },
+    .{ .name = "confidential"           , .short = "conf" , .run = if (config.COMPTIME_CONFIDENTIAL_FILES)              &core.confidentialFiles            else null },
+    .{ .name = "debuginfo"              , .short = "di"   , .run = if (config.COMPTIME_DEBUG_INFO)                      &core.debugInfo                    else null },
+    .{ .name = "dirsize"                , .short = "ds"   , .run = if (config.COMPTIME_DIRECTORY_FILE_NAME_SIZE)        &core.dirFileNameSize              else null },
+    .{ .name = "dupchars"               , .short = "dc"   , .run = if (config.COMPTIME_DUPLICATE_CHARS_FILES)           &core.duplicateChars               else null },
+    .{ .name = "duplicate"              , .short = "d"    , .run = if (config.COMPTIME_DUPLICATE_FILES)                 &core.duplicateFiles               else null },
+    .{ .name = "duplicate_mt"           , .short = "dmt"  , .run = if (config.COMPTIME_DUPLICATE_FILES_PARALLEL)        &core.duplicateFilesParallel       else null },
+    .{ .name = "empty_files"            , .short = "ef"   , .run = if (config.COMPTIME_EMPTY_FILES)                     &core.emptyFiles                   else null },
+    .{ .name = "empty_dirs"             , .short = "ed"   , .run = if (config.COMPTIME_EMPTY_DIRECTORIES)               &core.emptyDirectories             else null },
+    .{ .name = "end_of_line"            , .short = "eol"  , .run = if (config.COMPTIME_END_OF_LINE)                     &core.endOfLine                    else null },
+    .{ .name = "files_newer_atime"      , .short = "fna"  , .run = if (config.COMPTIME_FILES_NEWER_ATIME)               &core.filesNewerATime              else null },
+    .{ .name = "files_newer_ctime"      , .short = "fnc"  , .run = if (config.COMPTIME_FILES_NEWER_CTIME)               &core.filesNewerCTime              else null },
+    .{ .name = "files_newer_mtime"      , .short = "fnm"  , .run = if (config.COMPTIME_FILES_NEWER_MTIME)               &core.filesNewerMTime              else null },
+    .{ .name = "files_older_atime"      , .short = "foa"  , .run = if (config.COMPTIME_FILES_OLDER_ATIME)               &core.filesOlderATime              else null },
+    .{ .name = "files_older_ctime"      , .short = "foc"  , .run = if (config.COMPTIME_FILES_OLDER_CTIME)               &core.filesOlderCTime              else null },
+    .{ .name = "files_older_mtime"      , .short = "fom"  , .run = if (config.COMPTIME_FILES_OLDER_MTIME)               &core.filesOlderMTime              else null },
+    .{ .name = "full_path_size"         , .short = "fps"  , .run = if (config.COMPTIME_FULL_PATH_SIZE)                  &core.fullPathSize                 else null },
+    .{ .name = "integrity"              , .short = "i"    , .run = if (config.COMPTIME_INTEGRITY_FILES)                 &core.integrityFiles               else null },
+    .{ .name = "integrity_mt"           , .short = "imt"  , .run = if (config.COMPTIME_INTEGRITY_FILES_PARALLEL)        &core.integrityFilesParallel       else null },
+    .{ .name = "large_files"            , .short = "lf"   , .run = if (config.COMPTIME_LARGE_FILES)                     &core.largeFiles                   else null },
+    .{ .name = "last_access"            , .short = "la"   , .run = if (config.COMPTIME_LAST_ACCESS_FILES)               &core.lastAccess                   else null },
+    .{ .name = "legacy_files"           , .short = "lef"  , .run = if (config.COMPTIME_LEGACY_FILES)                    &core.legacyFiles                  else null },
+    .{ .name = "links"                  , .short = "l"    , .run = if (config.COMPTIME_LINKS_SHORTCUTS)                 &core.linksShortcuts               else null },
+    .{ .name = "magic_numbers"          , .short = "mn"   , .run = if (config.COMPTIME_MAGIC_NUMBERS)                   &core.magicNumbers                 else null },
+    .{ .name = "many_items"             , .short = "mi"   , .run = if (config.COMPTIME_MANY_ITEMS_DIRECTORIES)          &core.manyItemsDirectories         else null },
+    .{ .name = "no_extension"           , .short = "ne"   , .run = if (config.COMPTIME_NO_EXTENSION)                    &core.noExtension                  else null },
+    .{ .name = "nonportable_chars"      , .short = "nc"   , .run = if (config.COMPTIME_NONPORTABLE_CHARS)               &core.nonPortableChars             else null },
+    .{ .name = "one_item_dir"           , .short = "oid"  , .run = if (config.COMPTIME_ONE_ITEM_DIRECTORIES)            &core.oneItemDirectories           else null },
+    .{ .name = "ownerships_permissions" , .short = "op"   , .run = if (config.COMPTIME_OWNERSHIPS_PERMISSIONS)          &core.ownershipsPermissions        else null },
+    .{ .name = "parse_files"            , .short = "pf"   , .run = if (config.COMPTIME_PARSE_FILES)                     &core.parseFiles                   else null },
+    .{ .name = "temp_files"             , .short = "tf"   , .run = if (config.COMPTIME_TEMPORARY_FILES)                 &core.temporaryFiles               else null },
+    .{ .name = "utf8"                   , .short = "u"    , .run = if (config.COMPTIME_UTF8_ENCODING)                   &core.utf8Encoding                 else null },
+    .{ .name = "wrong_dates"            , .short = "wd"   , .run = if (config.COMPTIME_WRONG_DATES)                     &core.wrongDates                   else null },
 
     // Removals
-    .{ .name = "duplicate_rm"      , .short = "drm"  , .run = if (config.COMPTIME_DUPLICATE_FILES_REMOVE)          &core.duplicateRemoveFiles         else null },
-    .{ .name = "duplicate_rmt"     , .short = "drmt" , .run = if (config.COMPTIME_DUPLICATE_FILES_PARALLEL_REMOVE) &core.duplicateRemoveFilesParallel else null },
-    .{ .name = "empty_rm"          , .short = "efrm" , .run = if (config.COMPTIME_EMPTY_FILES_REMOVE)              &core.emptyRemoveFiles             else null },
-    .{ .name = "empty_dirs_rm"     , .short = "edrm" , .run = if (config.COMPTIME_EMPTY_DIRECTORIES_REMOVE)        &core.emptyRemoveDirectories       else null },
-    .{ .name = "links_rm"          , .short = "lrm"  , .run = if (config.COMPTIME_LINKS_SHORTCUTS_REMOVE)          &core.linksRemoveShortcuts         else null },
-    .{ .name = "temp_rm"           , .short = "trm"  , .run = if (config.COMPTIME_TEMPORARY_FILES_REMOVE)          &core.temporaryRemoveFiles         else null },
+    .{ .name = "duplicate_rm"           , .short = "drm"  , .run = if (config.COMPTIME_DUPLICATE_FILES_REMOVE)          &core.duplicateRemoveFiles         else null },
+    .{ .name = "duplicate_rmt"          , .short = "drmt" , .run = if (config.COMPTIME_DUPLICATE_FILES_PARALLEL_REMOVE) &core.duplicateRemoveFilesParallel else null },
+    .{ .name = "empty_rm"               , .short = "efrm" , .run = if (config.COMPTIME_EMPTY_FILES_REMOVE)              &core.emptyRemoveFiles             else null },
+    .{ .name = "empty_dirs_rm"          , .short = "edrm" , .run = if (config.COMPTIME_EMPTY_DIRECTORIES_REMOVE)        &core.emptyRemoveDirectories       else null },
+    .{ .name = "links_rm"               , .short = "lrm"  , .run = if (config.COMPTIME_LINKS_SHORTCUTS_REMOVE)          &core.linksRemoveShortcuts         else null },
+    .{ .name = "temp_rm"                , .short = "trm"  , .run = if (config.COMPTIME_TEMPORARY_FILES_REMOVE)          &core.temporaryRemoveFiles         else null },
 };
 
 /// Stand-alone commands: used when they are the only argument
@@ -123,6 +123,44 @@ fn exitCode() u8 {
     return 0;
 }
 
+fn cleanMap(map: anytype) void {
+    var iterator = map.iterator();
+    while (iterator.next()) |entry| { globals.init.arena.allocator().free(entry.key_ptr.*); }
+    map.deinit();
+}
+
+fn deinit() void {
+    globals.ignore_path_patterns.deinit();
+    cleanMap(&globals.dir_count);
+    cleanMap(&globals.file_stats);
+}
+
+fn args1_error(args_err: anyerror) !void {
+    if (args_err == error.FileNotFound) {
+        try print.printHelp();
+        return print.waitForEnter();
+    }
+    try print.waitForEnter();
+    return args_err;
+}
+
+fn checkDirectory(args: []const [:0]const u8, check_directory: *[]u8) !bool {
+    if (args.len > 1) {
+        check_directory.* = try globals.init.arena.allocator().dupe(u8, args[args.len - 1]);
+    } else {
+        if (std.mem.eql(u8, globals.config_parsed.value.INPUT_FOLDER, ".")) {
+            check_directory.* = try std.process.currentPathAlloc(globals.init.io, globals.init.arena.allocator());
+        } else {
+            if (globals.config_parsed.value.INPUT_FOLDER.len == 0) {
+                globals.exit_error.store(true, .monotonic);
+                return true;
+            }
+            check_directory.* = try globals.init.arena.allocator().dupe(u8, globals.config_parsed.value.INPUT_FOLDER);
+        }
+    }
+    return false;
+}
+
 /// Common main for all operating systems
 fn init(system_init: *const std.process.Init) !void {
     // Accessing command line arguments (arena required):
@@ -140,22 +178,11 @@ fn init(system_init: *const std.process.Init) !void {
         print.file_writer_stdout_interface = &print.file_writer_stdout.interface;
     }
 
-    globals.file_stats = globals.FileStatMap.init(globals.init.arena.allocator());
-    globals.dir_count  = std.StringHashMap(usize).init(globals.init.arena.allocator());
-
+    globals.file_stats           = globals.FileStatMap.init(globals.init.arena.allocator());
+    globals.dir_count            = std.StringHashMap(usize).init(globals.init.arena.allocator());
     globals.ignore_path_patterns = try ahocorasick.AhoCorasick.initEmpty(globals.init.arena.allocator());
 
-    defer {
-        globals.ignore_path_patterns.deinit();
-
-        var iterator = globals.dir_count.iterator();
-        while (iterator.next()) |entry| { globals.init.arena.allocator().free(entry.key_ptr.*); }
-        globals.dir_count.deinit();
-
-        var iterator2 = globals.file_stats.iterator();
-        while (iterator2.next()) |entry| { globals.init.arena.allocator().free(entry.key_ptr.*); }
-        globals.file_stats.deinit();
-    }
+    defer deinit();
 
     // Prints banner before any processing to provide immediate feedback in slow operations
     try print.banner();
@@ -163,14 +190,7 @@ fn init(system_init: *const std.process.Init) !void {
     const args: []const [:0]const u8 = try globals.init.minimal.args.toSlice(globals.init.arena.allocator());
 
     if (args.len == 1) {
-        _ = std.Io.Dir.cwd().statFile(globals.init.io, config.COMPTIME_CONFIG_FILE_NAME, .{}) catch |err| {
-            if (err == error.FileNotFound) {
-                try print.printHelp();
-                return print.waitForEnter();
-            }
-            try print.waitForEnter();
-            return err;
-        };
+        _ = std.Io.Dir.cwd().statFile(globals.init.io, config.COMPTIME_CONFIG_FILE_NAME, .{}) catch |err| return args1_error(err);
     }
 
     if (args.len == 2) {
@@ -197,20 +217,7 @@ fn init(system_init: *const std.process.Init) !void {
         globals.config_parsed.value.MAX_JOBS = @max(1, cpu_count);
     }
 
-    if (args.len > 1) {
-        check_directory = try globals.init.arena.allocator().dupe(u8, args[args.len - 1]);
-    } else {
-        if (std.mem.eql(u8, globals.config_parsed.value.INPUT_FOLDER, ".")) {
-            check_directory = try std.process.currentPathAlloc(globals.init.io, globals.init.arena.allocator());
-        } else {
-            if (globals.config_parsed.value.INPUT_FOLDER.len == 0) {
-                globals.exit_error.store(true, .monotonic);
-                return print.stopWaitError(i18n.ERROR_EMPTY_PATH);
-            }
-
-            check_directory = try globals.init.arena.allocator().dupe(u8, globals.config_parsed.value.INPUT_FOLDER);
-        }
-    }
+    if (try checkDirectory(args, &check_directory)) return print.stopWaitError(i18n.ERROR_EMPTY_PATH);
     defer globals.init.arena.allocator().free(check_directory);
 
     if (check_directory.len == 0) {
@@ -272,10 +279,7 @@ fn init(system_init: *const std.process.Init) !void {
             try print.err(i18n.ERROR_COMMAND_NOT_FOUND, .{args[1]});
             globals.exit_error.store(true, .monotonic);
         }
-    } else {
-        // Runs all enabled check modules
-        try core.run();
-    }
+    } else try core.run();  // Runs all enabled check modules
 
     return print.waitForEnter();
 }

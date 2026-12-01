@@ -48,7 +48,7 @@ const Modules = struct {
 
     fn create(b: *std.Build, target: Resolved, optimize: Optimize) Modules {
         const ahocorasick: *Module = newModule(b, "src/ahocorasick.zig", target, optimize, &.{});
-        const config:      *Module = newModule(b, "src/config.zig", target, optimize, &.{});
+        const config:      *Module = newModule(b, "src/config.zig",      target, optimize, &.{});
 
         const i18n: *Module = newModule(b, "src/i18n.zig", target, optimize, &.{
             .{ .name = "config", .module = config },
@@ -70,16 +70,9 @@ const Modules = struct {
         });
 
         const file_iterator: *Module = newModule(b, "src/file_iterator.zig", target, optimize, &.{
-            .{ .name = "config" , .module = config },
+            .{ .name = "config"  , .module = config },
             .{ .name = "globals" , .module = globals },
-            .{ .name = "print"   , .module = print   },
             .{ .name = "i18n"    , .module = i18n    },
-        });
-
-        const decorators: *Module = newModule(b, "src/decorators.zig", target, optimize, &.{
-            .{ .name = "config" , .module = config },
-            .{ .name = "file_iterator" , .module = file_iterator },
-            .{ .name = "globals" , .module = globals },
             .{ .name = "print"   , .module = print   },
         });
 
@@ -90,19 +83,23 @@ const Modules = struct {
             .{ .name = "print"       , .module = print       },
         });
 
-        const core: *Module = newModule(b, "src/modules/core.zig", target, optimize, &.{
-            .{ .name = "ahocorasick" , .module = ahocorasick },
-            .{ .name = "config"      , .module = config      },
-            .{ .name = "data"        , .module = data        },
-            .{ .name = "globals"     , .module = globals     },
-
-            .{ .name = "decorators"  , .module = decorators  },
+        const decorators: *Module = newModule(b, "src/decorators.zig", target, optimize, &.{
+            .{ .name = "config"        , .module = config        },
             .{ .name = "file_iterator" , .module = file_iterator },
+            .{ .name = "globals"       , .module = globals       },
+            .{ .name = "print"         , .module = print         },
+        });
 
-
-            .{ .name = "i18n"        , .module = i18n        },
-            .{ .name = "output"      , .module = output      },
-            .{ .name = "print"       , .module = print       },
+        const core: *Module = newModule(b, "src/modules/core.zig", target, optimize, &.{
+            .{ .name = "ahocorasick"   , .module = ahocorasick   },
+            .{ .name = "config"        , .module = config        },
+            .{ .name = "data"          , .module = data          },
+            .{ .name = "decorators"    , .module = decorators    },
+            .{ .name = "globals"       , .module = globals       },
+            .{ .name = "file_iterator" , .module = file_iterator },
+            .{ .name = "i18n"          , .module = i18n          },
+            .{ .name = "output"        , .module = output        },
+            .{ .name = "print"         , .module = print         },
         });
 
         // Required to set an icon on Windows
@@ -111,10 +108,10 @@ const Modules = struct {
 
         const main: *Module = newModule(b, "src/main.zig", target, optimize, &.{
             .{ .name = "ahocorasick" , .module = ahocorasick },
-            .{ .name = "icon"        , .module = icon        },
             .{ .name = "config"      , .module = config      },
             .{ .name = "core"        , .module = core        },
             .{ .name = "globals"     , .module = globals     },
+            .{ .name = "icon"        , .module = icon        },
             .{ .name = "i18n"        , .module = i18n        },
             .{ .name = "output"      , .module = output      },
             .{ .name = "print"       , .module = print       },

@@ -1,7 +1,5 @@
-//!
-//!
-//!
-//!
+//! Static lookup tables used to classify files and paths: temporary, legacy and text
+//! files, magic numbers, line terminators, non-portable bytes and Windows reserved names.
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
@@ -10,23 +8,25 @@ const std    = @import("std");
 
 /// Bytes that are not allowed in a portable path: < > " | ? * and everything below ASCII 32
 /// (the colon is handled apart: it is only allowed in the drive letter of Windows)
-pub const NONPORTABLE_BYTES: [256]bool = blk: {
+pub const NONPORTABLE_BYTES: [256]bool = if (config.COMPTIME_NONPORTABLE_CHARS) blk: {
     var table: [256]bool = @splat(false);
 
     for (0..32) |i| { table[i] = true; }
     for ("<>\"|?*") |byte| { table[byte] = true; }
 
     break :blk table;
-};
+} else void;
 
 /// Array of substrings that indicate temporary files when found anywhere in the path
 /// These patterns identify version control, build artifacts, and system temporary locations
-pub const CONTAINS = [_][]const u8{
-    "\\$Recycle.bin\\",
+/// Directory patterns are listed with both path separators
+pub const CONTAINS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) [_][]const u8 {
+    "\\$Recycle.Bin\\",                            // Windows recycle bin
+    "\\$RECYCLE.BIN\\",                            // Windows recycle bin, upper-case variant
     "\\AppData\\Local\\Temp",
     "\\Windows\\Temp",
-    "\\AppData\\Local\\Microsoft\\INetCache\\IE",
-    "\\AppData\\Local\\Microsoft\\INetCache\\Content.IE5",
+    "\\AppData\\Local\\Microsoft\\Windows\\INetCache\\IE",
+    "\\AppData\\Local\\Microsoft\\Windows\\INetCache\\Content.IE5",
     ".~lock.",                                     // LibreOffice/OpenOffice lock files prevent concurrent editing
     ".git/objects/tmp_",                           // Git creates tmp_* during object creation (Unix)
     ".git\\objects\\tmp_",                         // Git creates tmp_* during object creation (Windows)
@@ -39,13 +39,11 @@ pub const CONTAINS = [_][]const u8{
     "\\tmp\\",                                     // Windows temp directory
     "/node_modules/",                              // npm dependencies - massive directory, often excluded (Unix)
     "\\node_modules\\",                            // npm dependencies
-    "/pycache/",                                   // Python bytecode cache
-    "\\pycache\\",                                 // Python bytecode cache
-    "__pycache__",                                 // Python bytecode cache
+    "__pycache__",                                 // Python bytecode cache (either separator)
     "/logs/",                                      // Logs directory
     "\\logs\\",                                    // Logs directory
-    "/.pyre/",                                     // Pyre’s working data
-    "\\.pyre\\",                                   // Pyre’s working data
+    "/.pyre/",                                     // Pyre's working data
+    "\\.pyre\\",                                   // Pyre's working data
     "/.mypy_cache/",                               // mypy's cache results
     "\\.mypy_cache\\",                             // mypy's cache results
     "/.pytest_cache/",                             // Python testing framework cache folder
@@ -56,8 +54,8 @@ pub const CONTAINS = [_][]const u8{
     "\\.nox\\",                                    // Nox automating tests folder
     "/.tox/",                                      // Tox automating tests folder
     "\\.tox\\",                                    // Tox automating tests folder
-    "/htmlcov/",                                   // coverage.py’s HTML report
-    "\\htmlcov\\",                                 // coverage.py’s HTML report
+    "/htmlcov/",                                   // coverage.py's HTML report
+    "\\htmlcov\\",                                 // coverage.py's HTML report
     "/build/",
     "\\build\\",
     "/dist/",
@@ -73,10 +71,10 @@ pub const CONTAINS = [_][]const u8{
     "/.ipynb_checkpoints/",
     "\\.ipynb_checkpoints\\",
     ".coverage.",
-};
+} else void;
 
 /// Map of exact filenames to their descriptions for system-generated temporary files
-pub const FULL_NAME = std.StaticStringMap([]const u8).initComptime(.{
+pub const FULL_NAME = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) std.StaticStringMap([]const u8).initComptime(.{
     .{ ".DS_Store"                     , ""                                   },
     .{ "desktop.ini"                   , ""                                   },
     .{ "ehthumbs.db"                   , "Windows thumbnail cache (enhanced)" },
@@ -90,11 +88,11 @@ pub const FULL_NAME = std.StaticStringMap([]const u8).initComptime(.{
     .{ "coverage.xml"                  , "Cobertura coverage report"          },
     .{ ".python-version"               , ""                                   },
     .{ ".dmypy.json"                   , ""                                   },
-});
+}) else void;
 
 /// Map of legacy/obsolete file extensions to their descriptions
 /// Contains formats from older software, operating systems, and file formats
-pub const LEGACY_EXTENSIONS_DESCRIPTION = std.StaticStringMap([]const u8).initComptime(.{
+pub const LEGACY_EXTENSIONS_DESCRIPTION = if (config.COMPTIME_LEGACY_FILES) std.StaticStringMap([]const u8).initComptime(.{
     .{ ".123"                 , "Lotus 1-2-3"                          },
     .{ ".669"                 , "Composer 669"                         },
     .{ ".8svx"                , "Amiga 8-bit sound"                    },
@@ -128,7 +126,6 @@ pub const LEGACY_EXTENSIONS_DESCRIPTION = std.StaticStringMap([]const u8).initCo
     .{ ".flc"                 , "Autodesk Animator"                    },
     .{ ".fli"                 , "Autodesk Animator"                    },
     .{ ".fon"                 , "Font file"                            },
-    .{ ".frm"                 , "FoxPro form"                          },
     .{ ".gem"                 , "GEM Metafile"                         },
     .{ ".gl"                  , "Grasp GL"                             },
     .{ ".grp"                 , "Program Group"                        },
@@ -209,9 +206,11 @@ pub const LEGACY_EXTENSIONS_DESCRIPTION = std.StaticStringMap([]const u8).initCo
     .{ ".xy"                  , "XyWrite"                              },
     .{ ".yuv"                 , "Raw YUV video"                        },
     .{ ".zoo"                 , "ZOO compressed archive"               },
-});
+}) else void;
 
-pub const MAGIC_NUMBERS = std.StaticStringMap([]const u8).initComptime(.{
+/// Signature bytes at offset 0, keyed by extension. ".elf", ".utf8bom", ".utf16bebom" and
+/// ".utf16lebom" are labels, not real extensions. Keep in sync with MAGIC_NUMBERS_KEY (see tests).
+pub const MAGIC_NUMBERS = if (config.COMPTIME_MAGIC_NUMBERS) std.StaticStringMap([]const u8).initComptime(.{
     .{ ".7z"         , "\x37\x7A\xBC\xAF\x27\x1C"                                          }, // 7-Zip archive
     .{ ".bmp"        , "\x42\x4D"                                                          }, // Windows Bitmap
     .{ ".bz2"        , "\x42\x5A\x68"                                                      }, // BZIP2 compressed file
@@ -247,9 +246,11 @@ pub const MAGIC_NUMBERS = std.StaticStringMap([]const u8).initComptime(.{
     .{ ".utf16lebom" , "\xFF\xFE"                                                          }, // UTF-16 Little Endian BOM (Does not exists .utf16lebom)
     .{ ".xml"        , "\x3C\x3F\x78\x6D\x6C"                                              }, // XML document
     .{ ".woff"       , "\x77\x4F\x46\x46"                                                  }, // Web Open Font Format
-});
+}) else void;
 
-pub const MAGIC_NUMBERS_KEY = std.StaticStringMap([]const u8).initComptime(.{
+/// Inverse of MAGIC_NUMBERS: signature bytes to extension. Signatures shared by several formats
+/// list them as ".ext/ext2" (".dll/exe", ".doc/ppt/xls"). Keep in sync with MAGIC_NUMBERS (see tests).
+pub const MAGIC_NUMBERS_KEY = if (config.COMPTIME_MAGIC_NUMBERS or config.COMPTIME_NO_EXTENSION) std.StaticStringMap([]const u8).initComptime(.{
     .{ "\\begindata{"                                                     , ".ez"          }, // Andrew Toolkit Document
     .{ "#EXTM3U"                                                          , ".m3u8"        }, // UTF-8 encoded playlist
     .{ "MEDIA DESCRIPTOR\x00\x03\x00\x01\x00"                             , ".mds"         }, // Media Descriptor File
@@ -283,33 +284,26 @@ pub const MAGIC_NUMBERS_KEY = std.StaticStringMap([]const u8).initComptime(.{
     .{ "\xFE\xFF"                                                         , ".utf16bebom"  }, // UTF-16 Big Endian BOM (Does not exists .utf16bebom)
     .{ "\xFF\xD8\xFF"                                                     , ".jpg"         }, // JPEG image files
     .{ "\xFF\xFE"                                                         , ".utf16lebom"  }, // UTF-16 Little Endian BOM (Does not exists .utf16lebom)
-});
+}) else void;
 
 const StartEndPattern = struct { start: []const u8, end: []const u8 };
 
-/// Dual-condition pattern matcher for filename prefix/suffix combinations
-/// Allows matching files like "~*.docx" (temp Word files) or "*~" (backup files)
-/// Empty string means "no constraint" - enabling prefix-only or suffix-only matching
-pub const START_END = [_]StartEndPattern{
-    .{ .start = "."            , .end = ""                             }, // Unix hidden files
-    .{ .start = ".#"           , .end = ""                             }, // Emacs lock files (#.#filename)
-    .{ .start = ".$"           , .end = ""                             }, // Temp file marker
-    .{ .start = ".fuse_hidden" , .end = ""                             }, // FUSE kernel filesystem hidden files
-    .{ .start = ".nfs"         , .end = ""                             }, // Network File System temp files (prevent deletion while open)
-    .{ .start = ".z"           , .end = ""                             }, // Compressed temp files
-    .{ .start = ""             , .end = "~"                            }, // *~ backup files (emacs, vim, gedit)
-    .{ .start = "#"            , .end = "#"                            }, // #file# Emacs auto-save pattern
-    .{ .start = "~"            , .end = ""                             }, // ~file backup files
-    .{ .start = "~"            , .end = ".docx"                        }, // ~file.docx Word temporary
-    .{ .start = "~$."          , .end = ""                             }, // ~$.file Office owner files
-    .{ .start = "~$"           , .end = ".pptx"                        }, // ~$presentation.pptx PowerPoint temp
-    .{ .start = "temp"         , .end = ""                             }, // temp* naming convention
-    .{ .start = "tmp"          , .end = ""                             }, // tmp* naming convention
-};
+/// Filename prefix/suffix patterns: a name matches when it starts with `start` and ends with `end`.
+/// Empty string means "no constraint" - enabling prefix-only or suffix-only matching.
+/// Broad entries already cover the narrower ones: "." covers .#* .$* .nfs* .fuse_hidden* .z*
+/// and "~" covers ~$*.docx, ~$*.pptx and every other Office owner file.
+pub const START_END = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) [_]StartEndPattern{
+    .{ .start = "."    , .end = ""  }, // Unix hidden files
+    .{ .start = ""     , .end = "~" }, // *~ backup files (emacs, vim, gedit)
+    .{ .start = "#"    , .end = "#" }, // #file# Emacs auto-save pattern
+    .{ .start = "~"    , .end = ""  }, // ~file backup files, ~$file Office owner files
+    .{ .start = "temp" , .end = ""  }, // temp* naming convention
+    .{ .start = "tmp"  , .end = ""  }, // tmp* naming convention
+} else void;
 
 /// Map of file extensions to descriptions for temporary and cache files
 /// Covers a wide range of temporary files from various applications and systems
-pub const TEMPORARY_EXTENSIONS = std.StaticStringMap([]const u8).initComptime(.{
+pub const TEMPORARY_EXTENSIONS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) std.StaticStringMap([]const u8).initComptime(.{
     // System metadata and cache
     .{ "._.ds_store"          , "MacOS directory metadata"             },
     .{ ".~tmp"                , ""                                     },
@@ -321,7 +315,6 @@ pub const TEMPORARY_EXTENSIONS = std.StaticStringMap([]const u8).initComptime(.{
     .{ ".dmp"                 , "Memory dump files"                    },
     .{ ".ds_store"            , "MacOS directory metadata"             },
     .{ ".ffs_tmp"             , "FreeFileSync"                         },
-    .{ ".frm"                 , "MySQL table format"                   },
     .{ ".fseventsd"           , "MacOS file system events"             },
     .{ ".ftg"                 , "Help full-text search"                },
     .{ ".gid"                 , "Help index"                           },
@@ -329,8 +322,6 @@ pub const TEMPORARY_EXTENSIONS = std.StaticStringMap([]const u8).initComptime(.{
     .{ ".iceauthority"        , "X11 ICE authentication"               },
     .{ ".localized"           , "MacOS folder localization"            },
     .{ ".mdmp"                , "Crash dumps"                          },
-    .{ ".myd"                 , "MySQL temp"                           },
-    .{ ".myi"                 , "MySQL index files"                    },
     .{ ".ncb"                 , "Visual C++ IntelliSense"              },
     .{ ".old"                 , "Old versions of files"                },
     .{ ".orig"                , "Merge conflict originals"             },
@@ -428,17 +419,17 @@ pub const TEMPORARY_EXTENSIONS = std.StaticStringMap([]const u8).initComptime(.{
     .{ ".lck"                 , "VMware lock files"                    },
     .{ ".lock"                , ""                                     },
     .{ ".lok"                 , ""                                     },
-});
+}) else void;
 
-pub const LINE_TERMINATORS = [_][]const u8{
+pub const LINE_TERMINATORS = if (config.COMPTIME_END_OF_LINE) [_][]const u8{
     "\r\n",  // CRLF: Windows, DOS, OS/2, CP/M, Atari TOS, Symbian, HTTP/SMTP/FTP/MIME
     "\n\r",  // LF+CR: Acorn BBC / RISC OS spooled text
     "\n",    // LF: Linux, macOS, BSD, Android, Amiga, BeOS, RISC OS
     "\r",    // CR: classic Mac OS, Commodore, TRS-80, ZX Spectrum, OS-9
-};
+} else void;
 
 /// Text files extensions
-pub const TEXT_EXTENSIONS = std.StaticStringMap([]const u8).initComptime(.{
+pub const TEXT_EXTENSIONS = if (config.COMPTIME_END_OF_LINE or config.COMPTIME_UTF8_ENCODING) std.StaticStringMap([]const u8).initComptime(.{
     .{ ".adoc"          , "" },
     .{ ".asm"           , "" },
     .{ ".ass"           , "" },
@@ -583,13 +574,78 @@ pub const TEXT_EXTENSIONS = std.StaticStringMap([]const u8).initComptime(.{
     .{ ".yml"           , "" },
     .{ ".zig"           , "" },
     .{ ".zsh"           , "" },
-});
+}) else void;
 
-/// Forbidden filenames of windows system
-pub const WINDOWS_RESTRICTIONS = std.StaticStringMap([]const u8).initComptime(.{
+/// Reserved Windows device names. Keys are upper-case: look up the file name up to its first '.',
+/// upper-cased ("nul.txt" is NUL). COM1-9 and LPT1-9 also exist with superscript digits (U+00B9..B3).
+pub const WINDOWS_RESTRICTIONS = if (config.COMPTIME_NONPORTABLE_CHARS) std.StaticStringMap([]const u8).initComptime(.{
     .{ "CON"  , "" }, .{ "PRN"  , "" }, .{ "AUX"  , "" }, .{ "NUL"  , "" },
-    .{ "COM1" , "" }, .{ "COM2" , "" }, .{ "COM3" , "" }, .{ "COM4" , "" }, .{ "COM5" , "" }, .{ "COM6" , "" },
-    .{ "COM7" , "" }, .{ "COM8" , "" }, .{ "COM9" , "" },
-    .{ "LPT1" , "" }, .{ "LPT2" , "" }, .{ "LPT3" , "" }, .{ "LPT4" , "" }, .{ "LPT5" , "" }, .{ "LPT6" , "" },
-    .{ "LPT7" , "" }, .{ "LPT8" , "" }, .{ "LPT9" , "" },
-});
+    .{ "COM0" , "" }, .{ "COM1" , "" }, .{ "COM2" , "" }, .{ "COM3" , "" }, .{ "COM4" , "" },
+    .{ "COM5" , "" }, .{ "COM6" , "" }, .{ "COM7" , "" }, .{ "COM8" , "" }, .{ "COM9" , "" },
+    .{ "LPT0" , "" }, .{ "LPT1" , "" }, .{ "LPT2" , "" }, .{ "LPT3" , "" }, .{ "LPT4" , "" },
+    .{ "LPT5" , "" }, .{ "LPT6" , "" }, .{ "LPT7" , "" }, .{ "LPT8" , "" }, .{ "LPT9" , "" },
+    .{ "COM\u{B9}" , "" }, .{ "COM\u{B2}" , "" }, .{ "COM\u{B3}" , "" },
+    .{ "LPT\u{B9}" , "" }, .{ "LPT\u{B2}" , "" }, .{ "LPT\u{B3}" , "" },
+}) else void;
+
+test "no duplicate keys" {
+    const all = [_]std.StaticStringMap([]const u8){ FULL_NAME, LEGACY_EXTENSIONS_DESCRIPTION, MAGIC_NUMBERS, MAGIC_NUMBERS_KEY, TEMPORARY_EXTENSIONS, TEXT_EXTENSIONS, WINDOWS_RESTRICTIONS };
+    for (all) |map| {
+        const keys = map.keys();
+        for (keys, 0..) |a, i| for (keys[i + 1 ..]) |b| try std.testing.expect(!std.mem.eql(u8, a, b));
+    }
+}
+
+test "extension keys are lowercase and start with a dot" {
+    for ([_]std.StaticStringMap([]const u8){ LEGACY_EXTENSIONS_DESCRIPTION, TEMPORARY_EXTENSIONS, TEXT_EXTENSIONS }) |map| {
+        for (map.keys()) |key| {
+            try std.testing.expect(key.len > 1 and key[0] == '.');
+            for (key) |c| try std.testing.expect(!std.ascii.isUpper(c));
+        }
+    }
+}
+
+/// True when `joined` (".ext" or ".ext/ext2/...") lists `ext`.
+fn listsExt(joined: []const u8, ext: []const u8) bool {
+    var it = std.mem.splitScalar(u8, joined, '/');
+    if (std.mem.eql(u8, it.next().?, ext)) return true;
+    while (it.next()) |part| if (std.mem.eql(u8, part, ext[1..])) return true;
+    return false;
+}
+
+test "magic number tables agree" {
+    for (MAGIC_NUMBERS.keys(), MAGIC_NUMBERS.values()) |ext, signature| {
+        const joined = MAGIC_NUMBERS_KEY.get(signature) orelse return error.MissingInverseEntry;
+        try std.testing.expect(listsExt(joined, ext));
+    }
+    for (MAGIC_NUMBERS_KEY.keys(), MAGIC_NUMBERS_KEY.values()) |signature, joined| {
+        var it = std.mem.splitScalar(u8, joined, '/');
+        var buf: [32]u8 = undefined;
+        var first = true;
+        while (it.next()) |part| : (first = false) {
+            const ext = if (first) part else try std.fmt.bufPrint(&buf, ".{s}", .{part});
+            const expected = MAGIC_NUMBERS.get(ext) orelse return error.MissingForwardEntry;
+            try std.testing.expectEqualSlices(u8, signature, expected);
+        }
+    }
+}
+
+test "CONTAINS matches real-world paths" {
+    for ([_][]const u8{
+        "C:\\$Recycle.Bin\\S-1-5-21-1\\$R1A2B.txt",
+        "E:\\$RECYCLE.BIN\\S-1-5-21-1\\$R1A2B.txt",
+        "C:\\Users\\a\\AppData\\Local\\Microsoft\\Windows\\INetCache\\IE\\x.jpg",
+        "C:\\Users\\a\\AppData\\Local\\Microsoft\\Windows\\INetCache\\Content.IE5\\x.jpg",
+        "/home/a/src/__pycache__/m.cpython-312.pyc",
+    }) |path| {
+        var hit = false;
+        for (CONTAINS) |pattern| hit = hit or std.mem.indexOf(u8, path, pattern) != null;
+        try std.testing.expect(hit);
+    }
+}
+
+test "byte, terminator and prefix/suffix tables" {
+    try std.testing.expect(NONPORTABLE_BYTES['<'] and NONPORTABLE_BYTES[0x1F] and !NONPORTABLE_BYTES[' ']);
+    try std.testing.expectEqualStrings("\r\n", LINE_TERMINATORS[0]);
+    for (START_END) |p| try std.testing.expect(p.start.len + p.end.len > 0);
+}

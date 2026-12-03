@@ -12,7 +12,7 @@ pub const COMPTIME_CONFIG_FILE_NAME:            []const u8 = "config.json";
 
 /// Compile-time flags to determine which features are compiled into the binary
 pub const COMPTIME_IO_BUFFER_SIZE:                   usize = 16384;
-pub const COMPTIME_IGNORE_PATH_PATTERNS:              bool = false;
+pub const COMPTIME_IGNORE_PATH_PATTERNS:              bool = true;
 pub const COMPTIME_STDOUT:                            bool = true;
     pub const COMPTIME_EMOJI_COLOR:                   bool = true;
 
@@ -269,7 +269,7 @@ pub const FileResult = struct {
     message: []const u8,
 };
 
-pub const Output = struct {
+pub const Output = if (COMPTIME_JSON_OUTPUT) struct {
     version: []const u8,
 
     compressed_files:              if (COMPTIME_COMPRESSED_FILES)             std.ArrayList(FileResult) else void,
@@ -308,7 +308,7 @@ pub const Output = struct {
     temporary_files_remove:        if (COMPTIME_TEMPORARY_FILES_REMOVE)       std.ArrayList(FileResult) else void,
     utf8_encoding:                 if (COMPTIME_UTF8_ENCODING)                std.ArrayList(FileResult) else void,
     wrong_dates:                   if (COMPTIME_WRONG_DATES)                  std.ArrayList(FileResult) else void,
-};
+} else void;
 
 comptime {
     if (COMPTIME_EMOJI_COLOR and !COMPTIME_STDOUT)                 @compileError("COMPTIME_EMOJI_COLOR requires COMPTIME_STDOUT to be true");

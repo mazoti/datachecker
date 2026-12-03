@@ -24,14 +24,29 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const config  = @import("config");
-const globals = @import("globals");
-const i18n    = @import("i18n");
-const print   = @import("print");
-const std     = @import("std");
+const ahocorasick = @import("ahocorasick");
+const config      = @import("config");
+const globals     = @import("globals");
+const i18n        = @import("i18n");
+const print       = @import("print");
+const std         = @import("std");
+
+pub const Filter = enum { Files, Directories, Both };
+
+/// AC trie with patterns used to ignore paths
+pub var ignore_path_patterns: ahocorasick.AhoCorasick = if(config.COMPTIME_IGNORE_PATH_PATTERNS) undefined else void;
+
+/// Hash map type for caching file stats
+pub const FileStatMap: type = std.StringHashMap(std.Io.File.Stat);
+
+/// Global hash map instance for caching file stats
+pub var file_stats: FileStatMap = undefined;
+
+/// Global hash map instance for caching directory items count
+pub var dir_count: std.StringHashMap(usize) = undefined;
 
 pub const FileIterator = struct {
-    cache_iterator: ?@TypeOf(globals.file_stats).Iterator = null,
+    cache_iterator: ?@TypeOf(file_stats).Iterator = null,
     using_cache:    bool,
     walker:         ?std.Io.Dir.Walker = null,
 
@@ -44,8 +59,8 @@ pub const FileIterator = struct {
 
     pub fn init(alloc: std.mem.Allocator) !FileIterator {
         return FileIterator {
-            .cache_iterator = globals.file_stats.iterator(),
-            .using_cache    = (globals.file_stats.count() > 0),
+            .cache_iterator = file_stats.iterator(),
+            .using_cache    = (file_stats.count() > 0),
             .walker         = try globals.input_directory.walk(alloc),
         };
     }
@@ -109,7 +124,7 @@ pub fn fetchStatWithErrorHandling(absolute_path: []const u8, total_items: *u64) 
 
 /// Fetch file statistics with optional caching
 fn fetchAdd(absolute_path: []const u8) !std.Io.File.Stat {
-    if (globals.file_stats.get(absolute_path)) |retrieved_stat| { return retrieved_stat; }
+    if (file_stats.get(absolute_path)) |retrieved_stat| { return retrieved_stat; }
 
     const stat: std.Io.File.Stat = try statFileOrDirectory(absolute_path);
 
@@ -118,7 +133,7 @@ fn fetchAdd(absolute_path: []const u8) !std.Io.File.Stat {
         const key: []const u8 = try globals.init.arena.allocator().dupe(u8, absolute_path);
         errdefer globals.init.arena.allocator().free(key);
 
-        try globals.file_stats.put(key, stat);
+        try file_stats.put(key, stat);
     }
 
     return stat;
@@ -140,7 +155,7 @@ pub fn ignorePath(filepath: []const u8) bool {
     if(!config.COMPTIME_IGNORE_PATH_PATTERNS)             return false;
     if(!globals.config_parsed.value.IGNORE_PATH_PATTERNS) return false;
 
-    return globals.ignore_path_patterns.contains(filepath);
+    return ignore_path_patterns.contains(filepath);
 }
 
 fn file_iterator_error(total_items: *u64, comptime msg_fmt: []const u8, args: anytype) !?std.Io.File.Stat {
@@ -153,4 +168,117 @@ fn file_iterator_error(total_items: *u64, comptime msg_fmt: []const u8, args: an
 fn global_error(err: anyerror) anyerror {
     globals.exit_error.store(true, .monotonic);
     return err;
+}
+
+/// Runs `process_fn` on every file system entry under the input directory that passes `filter`,
+/// framed by `print.header` and `print.results`. Does nothing unless both flags are set.
+///
+/// `process_fn` is called as `process_fn(.{ path, &total_items, &stat })`. `path` is borrowed and
+/// only valid during the call. With `early_exit`, the input path itself is processed first and
+/// `process_fn` must return `!bool`: `true` ends the run.
+///
+/// Stats are cached in `globals.file_stats`, so later checks reuse the first one's traversal. The
+/// cache holds every non-ignored file and directory, whatever the filter. `process_fn` must not
+/// modify the cache. Not thread-safe.
+pub fn decorate(
+    comptime comptime_flag: bool,
+    runtime_flag:           bool,
+    comptime early_exit:    bool,
+    comptime filter:        Filter,
+    comptime process_fn:    anytype,
+    comptime header:        []const u8,
+    comptime total:         []const u8,
+    comptime totals:        []const u8,
+) !void {
+    if (!comptime comptime_flag) return;
+    if (!runtime_flag)           return print.alignedDisabled(header);
+
+    try print.header(header);
+    var total_items: u64 = 0;
+
+    defer {
+        clearCache();
+        print.results(total_items, header, total, totals) catch {};
+    }
+
+    // Handle functions that can exit early
+    if (early_exit) {
+        const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}",
+            .{globals.absolute_input_path});
+
+        if (ignorePath(absolute_path)) return;
+
+        const stat_tmp: ?std.Io.File.Stat = try fetchStatWithErrorHandling(absolute_path, &total_items);
+        if (stat_tmp) |stat| {
+            if (try process_fn(.{ absolute_path, &total_items, &stat })) return;
+        }
+    }
+
+    // First check if there are cached file statistics
+    if (file_stats.count() > 0) {
+        var iterator = file_stats.iterator();
+
+        while (iterator.next()) |entry| {
+            const cached_stat: std.Io.File.Stat = entry.value_ptr.*;
+
+            if (comptime filter == .Files)       { if (cached_stat.kind != std.Io.File.Kind.file)      continue;  }
+            if (comptime filter == .Directories) { if (cached_stat.kind != std.Io.File.Kind.directory) continue;  }
+            if (comptime filter == .Both)        { if (cached_stat.kind != std.Io.File.Kind.directory and cached_stat.kind != std.Io.File.Kind.file) continue; }
+
+            if (ignorePath(entry.key_ptr.*)) continue;
+            _ = try process_fn(.{ entry.key_ptr.*, &total_items, &cached_stat });
+        }
+        return;
+    }
+
+    var walker: std.Io.Dir.Walker = try globals.input_directory.walk(globals.init.arena.allocator());
+    defer walker.deinit(globals.init.io);
+
+    // If no cached stats, walk the directory tree
+    while (true) {
+        var entry_tmp: ?std.Io.Dir.Walker.Entry = null;
+        if (try nextEntry(&walker, &total_items, &entry_tmp)) continue;
+
+        const entry = entry_tmp orelse break;
+
+        if (comptime filter == .Files)       { if (entry.kind != .file)      continue; }
+        if (comptime filter == .Directories) { if (entry.kind != .directory) continue; }
+        if (comptime filter == .Both)        { if (entry.kind != .directory and entry.kind != .file) continue; }
+
+        const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
+        if (ignorePath(absolute_path)) continue;
+
+        // Adds the file or folder to cache
+        const stat_tmp: ?std.Io.File.Stat = try fetchStatWithErrorHandling(absolute_path, &total_items);
+        if (stat_tmp) |stat| { _ = try process_fn(.{ absolute_path, &total_items, &stat }); }
+    }
+}
+
+/// Like `decorate`, for checks that do their own traversal: `process_fn(&total_items)` runs once.
+/// Returning `true` ends the run without printing a results line.
+pub fn decorateWalker(
+    comptime comptime_flag: bool,
+    runtime_flag:           bool,
+    process_fn:             anytype,
+    comptime header:        []const u8,
+    comptime total:         []const u8,
+    comptime totals:        []const u8,
+) !void {
+    if (!comptime_flag) return;
+    if (!runtime_flag)  return print.alignedDisabled(header);
+
+    try print.header(header);
+    defer clearCache();
+
+    var total_items: u64 = 0;
+    if (try process_fn(&total_items)) return;
+
+    try print.results(total_items, header, total, totals);
+}
+
+fn clearCache() void {
+    if (globals.clear_cache.load(.monotonic)) {
+        file_stats.clearRetainingCapacity();
+        globals.clear_cache.store(false, .monotonic);
+    }
 }

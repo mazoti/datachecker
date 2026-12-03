@@ -22,7 +22,9 @@ const std     = @import("std");
 /// ANSI: move the cursor up two lines.
 const cursor_up_2_lines = "\x1b[2A";
 
-var buffer_arraylist_mutex: std.Io.Mutex = if (config.COMPTIME_JSON_OUTPUT) std.Io.Mutex{.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked)} else void;
+/// JSON output data file
+pub var output_results: config.Output    = if (config.COMPTIME_JSON_OUTPUT) undefined else {};
+var buffer_arraylist_mutex: std.Io.Mutex = if (config.COMPTIME_JSON_OUTPUT) std.Io.Mutex {.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked) } else void;
 
 /// JSON results are collected only when the feature is compiled in *and* the
 /// user asked for an output file. Because the first half is comptime-known,
@@ -51,12 +53,11 @@ pub fn add(file_result: *std.ArrayList(config.FileResult), message_status: confi
     try file_result.append(globals.init.arena.allocator(), .{ .status = message_status, .message = message });
 }
 
-pub fn addDuplicates(duplicate_result: *std.ArrayList(config.DuplicateResult), duplicates: *const std.ArrayList(std.ArrayList([]u8))) !void {
+pub fn addDuplicates(duplicate_result: *std.ArrayList(config.DuplicateResult), duplicates: *const std.ArrayList(std.ArrayList([]u8)), cache: *const std.StringHashMap(std.Io.File.Stat)) !void {
     if (!enabled()) return;
 
     for (duplicates.items) |results_list| {
-        const stat: std.Io.File.Stat = globals.file_stats.get(results_list.items[0]) orelse try std.Io.Dir.cwd().statFile(globals.init.io, results_list.items[0], .{});
-
+        const stat: std.Io.File.Stat = cache.get(results_list.items[0]) orelse try std.Io.Dir.cwd().statFile(globals.init.io, results_list.items[0], .{});
         var filepaths_list: std.array_list.Aligned([]u8, null) = std.ArrayList([]u8).empty;
         for (results_list.items) |result| {
             const data: []u8 = try globals.init.arena.allocator().dupe(u8, result);
@@ -74,13 +75,13 @@ pub fn init() !void {
         const Field = @FieldType(config.Output, name);
 
         if (comptime Field == std.ArrayList(config.FileResult)) {
-            @field(globals.output_results, name) = .empty;
+            @field(output_results, name) = .empty;
         } else if (comptime Field == void) {
-            @field(globals.output_results, name) = {}; // category compiled out
+            @field(output_results, name) = {}; // category compiled out
         } else if (comptime std.mem.eql(u8, name, "version")) {
-            @field(globals.output_results, name) = config.COMPTIME_VERSION;
+            @field(output_results, name) = config.COMPTIME_VERSION;
         } else if (comptime Field == std.ArrayList(config.DuplicateResult)) {
-            @field(globals.output_results, name) = .empty;
+            @field(output_results, name) = .empty;
         } else {
             @compileError("json_output.init: don't know how to initialise config.Output." ++ name);
         }
@@ -99,8 +100,8 @@ pub fn deinit() void {
 
     // Frees every list and leaves it empty (never `undefined`).
     inline for (comptime std.meta.fieldNames(config.Output)) |name| {
-        if (comptime @FieldType(config.Output, name) == std.ArrayList(config.FileResult))      clean(&@field(globals.output_results, name));
-        if (comptime @FieldType(config.Output, name) == std.ArrayList(config.DuplicateResult)) cleanDuplicate(&@field(globals.output_results, name));
+        if (comptime @FieldType(config.Output, name) == std.ArrayList(config.FileResult))      clean(&@field(output_results, name));
+        if (comptime @FieldType(config.Output, name) == std.ArrayList(config.DuplicateResult)) cleanDuplicate(&@field(output_results, name));
 
     }
 
@@ -138,9 +139,9 @@ fn serialize(w: *std.Io.Writer) std.Io.Writer.Error!void {
         if (comptime Field != void) {
             try json.objectField(name);
             if (comptime Field == std.ArrayList(config.FileResult)) {
-                try json.write(@field(globals.output_results, name).items);
+                try json.write(@field(output_results, name).items);
             } else if (comptime Field == std.ArrayList(config.DuplicateResult)) {
-                const results = @field(globals.output_results, name);
+                const results = @field(output_results, name);
 
                 try json.beginArray();
 
@@ -158,7 +159,7 @@ fn serialize(w: *std.Io.Writer) std.Io.Writer.Error!void {
 
                 try json.endArray();
             } else {
-                try json.write(@field(globals.output_results, name));
+                try json.write(@field(output_results, name));
             }
         }
     }

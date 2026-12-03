@@ -3,13 +3,11 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const ahocorasick = @import("ahocorasick");
 const config      = @import("config");
 const core        = @import("core");
 const globals     = @import("globals");
 const i18n        = @import("i18n");
 const print       = @import("print");
-const output      = @import("output");
 const std         = @import("std");
 
 /// Changes terminal codepage on Windows
@@ -123,18 +121,6 @@ fn exitCode() u8 {
     return 0;
 }
 
-fn cleanMap(map: anytype) void {
-    var iterator = map.iterator();
-    while (iterator.next()) |entry| { globals.init.arena.allocator().free(entry.key_ptr.*); }
-    map.deinit();
-}
-
-fn deinit() void {
-    globals.ignore_path_patterns.deinit();
-    cleanMap(&globals.dir_count);
-    cleanMap(&globals.file_stats);
-}
-
 fn args1_error(args_err: anyerror) !void {
     if (args_err == error.FileNotFound) {
         try print.printHelp();
@@ -177,12 +163,6 @@ fn init(system_init: *const std.process.Init) !void {
         print.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
         print.file_writer_stdout_interface = &print.file_writer_stdout.interface;
     }
-
-    globals.file_stats           = globals.FileStatMap.init(globals.init.arena.allocator());
-    globals.dir_count            = std.StringHashMap(usize).init(globals.init.arena.allocator());
-    globals.ignore_path_patterns = try ahocorasick.AhoCorasick.initEmpty(globals.init.arena.allocator());
-
-    defer deinit();
 
     // Prints banner before any processing to provide immediate feedback in slow operations
     try print.banner();
@@ -254,18 +234,6 @@ fn init(system_init: *const std.process.Init) !void {
     globals.absolute_input_path = try globals.input_directory.realPathFileAlloc(globals.init.io, ".", globals.init.arena.allocator());
     globals.now                 = std.Io.Clock.real.now(globals.init.io);
     globals.semaphore           = std.Io.Semaphore { .permits = globals.config_parsed.value.MAX_JOBS };
-
-    // Initializes and add patterns to trie to ignore paths
-    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
-        if(globals.config_parsed.value.IGNORE_PATH_PATTERNS) {
-            for (globals.config_parsed.value.IGNORE_PATTERNS) |pattern| { try globals.ignore_path_patterns.add(pattern); }
-            try globals.ignore_path_patterns.configure();
-        }
-    }
-
-    // Enables JSON output results to a file in disk
-    try output.init();
-    defer output.deinit();
 
     try core.init();
     defer core.deinit();

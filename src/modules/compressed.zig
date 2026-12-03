@@ -79,7 +79,7 @@ fn checkZIP(fullpath: []const u8, total_items: *u64, file_reader: *std.Io.File.R
         if(chunk[8] > 8) {
             try print.check(i18n.COMPRESSED_FILES_CHECK, .{fullpath});
             total_items.* += 1;
-            try output.add(&globals.output_results.compressed_files, config.Status.CHECK, i18n.COMPRESSED_FILES_CHECK, .{fullpath});
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.CHECK, i18n.COMPRESSED_FILES_CHECK, .{fullpath});
             return true;
         }
 
@@ -93,7 +93,7 @@ fn checkZIP(fullpath: []const u8, total_items: *u64, file_reader: *std.Io.File.R
 
 fn compressed_error(total_items: *u64, args: anytype) !bool {
     try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, args);
-    try output.add(&globals.output_results.compressed_files, config.Status.ERROR, i18n.ERROR_READING_FILE, args);
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.ERROR, i18n.ERROR_READING_FILE, args);
     return true;
 }
 
@@ -101,6 +101,6 @@ fn compressed_warning(total_items: *u64, args: anytype) !bool {
     globals.exit_warning.store(true, .monotonic);
     try print.warning(i18n.COMPRESSED_FILES_WARNING, args);
     total_items.* += 1;
-    try output.add(&globals.output_results.compressed_files, config.Status.WARNING, i18n.COMPRESSED_FILES_WARNING, args);
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.WARNING, i18n.COMPRESSED_FILES_WARNING, args);
     return true;
 }

@@ -80,7 +80,7 @@ pub fn check(args: anytype) !bool {
 }
 
 fn check_error(comptime error_message: []const u8, args: anytype) !bool {
-    try output.add(&globals.output_results.magic_numbers, config.Status.ERROR, error_message, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.magic_numbers, config.Status.ERROR, error_message, .{args[0]});
     try core.exitCodeFn(args[1], print.err, error_message, .{args[0]});
     return true;
 }
@@ -94,13 +94,13 @@ pub fn checkNoExtension(args: anytype) !bool {
     args[1].* += 1;
 
     if (findType(args[0], globals.buffer)) |filetype| {
-        try output.add(&globals.output_results.no_extension, config.Status.CHECK, i18n.NO_EXTENSION_CHECK, .{args[0], filetype});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.no_extension, config.Status.CHECK, i18n.NO_EXTENSION_CHECK, .{args[0], filetype});
         _ = try print.check(i18n.NO_EXTENSION_CHECK, .{args[0], filetype});
         return true;
     }
 
     globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.no_extension, config.Status.WARNING, i18n.NO_EXTENSION_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.no_extension, config.Status.WARNING, i18n.NO_EXTENSION_WARNING, .{args[0]});
     _ = try print.warning(i18n.NO_EXTENSION_WARNING, .{args[0]});
     return false;
 }

@@ -81,13 +81,13 @@ fn checkConfidentialFiles(args: anytype) !void {
 
 fn confidential_error(total_items: *u64, comptime msg_fmt: []const u8, args: anytype) !bool {
     try core.exitCodeFn(total_items, print.err, msg_fmt, args);
-    try output.add(&globals.output_results.confidential_files, config.Status.ERROR, msg_fmt, args);
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.confidential_files, config.Status.ERROR, msg_fmt, args);
     return false;
 }
 
 fn confidential_warning(args: anytype) !void {
     globals.exit_warning.store(true, .monotonic);
     try print.warning(i18n.CONFIDENTIAL_FILES_WARNING, .{args[0]});
-    try output.add(&globals.output_results.confidential_files, config.Status.WARNING, i18n.CONFIDENTIAL_FILES_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.confidential_files, config.Status.WARNING, i18n.CONFIDENTIAL_FILES_WARNING, .{args[0]});
     args[1].* += 1;
 }

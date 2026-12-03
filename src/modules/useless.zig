@@ -4,7 +4,6 @@
 //! Copyright © 2025-present Marcos Mazoti
 
 const ahocorasick   = @import("ahocorasick");
-const builtin       = @import("builtin");
 const config        = @import("config");
 const core          = @import("core.zig");
 const data          = @import("data");
@@ -44,16 +43,14 @@ fn warnRemoveFile(args: anytype, remove_file: bool) !void {
 
     if (!remove_file) {
         if (!config.COMPTIME_TEMPORARY_FILES) return;
-        globals.exit_warning.store(true, .monotonic);
-        try output.add(&globals.output_results.temporary_files, config.Status.WARNING, i18n.TEMPORARY_FILES_WARNING, .{args[0]});
-        return print.warning(i18n.TEMPORARY_FILES_WARNING, .{args[0]});
+        if (config.COMPTIME_JSON_OUTPUT) try output_print(true, &output.output_results.temporary_files, config.Status.WARNING, i18n.TEMPORARY_FILES_WARNING, print.warning, .{args[0]});
+        return;
     }
 
     if (!config.COMPTIME_TEMPORARY_FILES_REMOVE) return;
     globals.clear_cache.store(true, .monotonic);
     try std.Io.Dir.deleteFileAbsolute(globals.init.io, args[0]);
-    try output.add(&globals.output_results.temporary_files_remove, config.Status.REMOVED, "\"{s}\"", .{args[0]});
-    return print.removing("\"{s}\"", .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) return output_print(false, &output.output_results.temporary_files_remove, config.Status.REMOVED, "\"{s}\"", print.removing, .{args[0]});
 }
 
 /// Scans a directory tree for legacy file formats
@@ -137,9 +134,8 @@ pub fn legacyFiles(args: anytype) !bool {
     const lowercase   = core.getExtensionLowercase(args[0])               orelse return false;
     const description = data.LEGACY_EXTENSIONS_DESCRIPTION.get(lowercase) orelse return false;
 
-    globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.legacy_files, config.Status.WARNING, i18n.LEGACY_FILES_WARNING, .{ args[0], description });
-    try print.warning(i18n.LEGACY_FILES_WARNING, .{ args[0], description });
+    if (config.COMPTIME_JSON_OUTPUT) try output_print(true, &output.output_results.legacy_files, config.Status.WARNING, i18n.LEGACY_FILES_WARNING, print.warning, .{ args[0], description });
+
     args[1].* += 1;
     return true;
 }
@@ -182,13 +178,24 @@ pub fn temporaryRemoveFiles(total_items: *u64) !bool {
 
 fn debug_error(args: anytype) !bool {
     globals.exit_error.store(true, .monotonic);
-    try output.add(&globals.output_results.debug_information, config.Status.ERROR, i18n.ERROR_READING_FILE, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.debug_information, config.Status.ERROR, i18n.ERROR_READING_FILE, .{args[0]});
     return false;
 }
 
 fn debug_warning(args: anytype) !void {
     args[1].* += 1;
-    globals.exit_warning.store(true, .monotonic);
-    try print.warning(i18n.DEBUG_INFO_WARNING, .{args[0]});
-    try output.add(&globals.output_results.debug_information, config.Status.WARNING, i18n.DEBUG_INFO_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output_print(true, &output.output_results.debug_information, config.Status.WARNING, i18n.DEBUG_INFO_WARNING, print.warning, .{args[0]});
+}
+
+fn output_print(
+    globals_warning: bool,
+    file_result: *std.ArrayList(config.FileResult),
+    message_status: config.Status,
+    comptime fmt_message: []const u8,
+    comptime process_fn: anytype,
+    args: anytype) !void
+{
+    if (globals_warning) globals.exit_warning.store(true, .monotonic);
+    try output.add(file_result, message_status, fmt_message, args);
+    return process_fn(fmt_message, args);
 }

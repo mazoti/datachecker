@@ -99,7 +99,7 @@ pub fn groupSameFiles(paths: *const std.ArrayList([]const u8), results: *std.Arr
                 total_bytes.* += stat.size;
 
                 if (remove_duplicate){
-                    try output.add(&globals.output_results.duplicate_files_remove, config.Status.REMOVED, "{s}", .{path});
+                    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.duplicate_files_remove, config.Status.REMOVED, "{s}", .{path});
                     try std.Io.Dir.deleteFileAbsolute(globals.init.io, path);
                 }
 

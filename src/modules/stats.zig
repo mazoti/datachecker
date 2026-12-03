@@ -20,7 +20,7 @@ pub fn checkWrongDates(args: anytype) !bool {
         (args[2].*.mtime.nanoseconds   > globals.now.nanoseconds)) {
 
         globals.exit_warning.store(true, .monotonic);
-        try output.add(&globals.output_results.wrong_dates, config.Status.WARNING, i18n.WRONG_DATES_WARNING, .{args[0]});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.wrong_dates, config.Status.WARNING, i18n.WRONG_DATES_WARNING, .{args[0]});
         return print.messageSumReturn(true, args[1], print.warning, i18n.WRONG_DATES_WARNING, .{args[0]});
     }
 
@@ -29,7 +29,7 @@ pub fn checkWrongDates(args: anytype) !bool {
 
 /// Helper function to count the number of items in a directory
 fn countItems(base_path: []const u8) !u64 {
-    if (globals.dir_count.get(base_path)) |result_count| { return result_count; }
+    if (file_iterator.dir_count.get(base_path)) |result_count| { return result_count; }
 
     var result: usize = 0;
 
@@ -44,7 +44,7 @@ fn countItems(base_path: []const u8) !u64 {
         const key: []const u8 = try globals.init.arena.allocator().dupe(u8, base_path);
 
         errdefer globals.init.arena.allocator().free(key);
-        try globals.dir_count.put(key, result);
+        try file_iterator.dir_count.put(key, result);
     }
 
     return result;
@@ -56,7 +56,7 @@ pub fn dirFileNameSize(args: anytype) !bool {
 
     if (dir_file_name.len > globals.config_parsed.value.MAX_DIR_FILE_NAME_SIZE) {
         globals.exit_warning.store(true, .monotonic);
-        try output.add(&globals.output_results.directory_file_name_size, config.Status.WARNING, i18n.DIRECTORY_FILE_NAME_SIZE_WARNING, .{dir_file_name, globals.config_parsed.value.MAX_DIR_FILE_NAME_SIZE});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.directory_file_name_size, config.Status.WARNING, i18n.DIRECTORY_FILE_NAME_SIZE_WARNING, .{dir_file_name, globals.config_parsed.value.MAX_DIR_FILE_NAME_SIZE});
         return print.messageSumReturn(false, args[1], print.warning, i18n.DIRECTORY_FILE_NAME_SIZE_WARNING, .{dir_file_name, globals.config_parsed.value.MAX_DIR_FILE_NAME_SIZE});
     }
 
@@ -72,7 +72,7 @@ pub fn duplicateCharacters(args: anytype) !bool {
         const path_no_ext: []const u8 = args[0][0..(args[0].len - extension.len)];
 
         if (path_no_ext.len > 1 and path_no_ext[path_no_ext.len - 1] == path_no_ext[path_no_ext.len - 2]) {
-            try output.add(&globals.output_results.duplicate_chars_files, config.Status.CHECK, i18n.DUPLICATE_CHARS_FILES_CHECK, .{args[0]});
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.duplicate_chars_files, config.Status.CHECK, i18n.DUPLICATE_CHARS_FILES_CHECK, .{args[0]});
             return print.messageSumReturn(true, args[1], print.check, i18n.DUPLICATE_CHARS_FILES_CHECK, .{args[0]});
         }
 
@@ -81,7 +81,7 @@ pub fn duplicateCharacters(args: anytype) !bool {
         if (args[0].len >= index) {
             const tmp_extension: []const u8 = args[0][(args[0].len - index)..(args[0].len - extension.len)];
             if (std.mem.eql(u8, extension, tmp_extension)) {
-                try output.add(&globals.output_results.duplicate_chars_files, config.Status.CHECK, i18n.DUPLICATE_CHARS_FILES_CHECK_EXT, .{args[0]});
+                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.duplicate_chars_files, config.Status.CHECK, i18n.DUPLICATE_CHARS_FILES_CHECK_EXT, .{args[0]});
                 return print.messageSumReturn(true, args[1], print.check, i18n.DUPLICATE_CHARS_FILES_CHECK_EXT, .{args[0]});
             }
         }
@@ -94,7 +94,7 @@ pub fn duplicateCharacters(args: anytype) !bool {
         if ((args[0][i] == args[0][i + 1]) and (args[0][i] == ' ' or args[0][i] == '-' or
             args[0][i] == '_' or args[0][i] == '.')) {
 
-            try output.add(&globals.output_results.duplicate_chars_files, config.Status.CHECK, i18n.DUPLICATE_CHARS_FILES_CHECK, .{args[0]});
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.duplicate_chars_files, config.Status.CHECK, i18n.DUPLICATE_CHARS_FILES_CHECK, .{args[0]});
             return print.messageSumReturn(true, args[1], print.check, i18n.DUPLICATE_CHARS_FILES_CHECK, .{args[0]});
         }
     }
@@ -106,7 +106,7 @@ pub fn duplicateCharacters(args: anytype) !bool {
 pub fn emptyDirectories(args: anytype) !bool {
     if (try countItems(args[0]) != 0) return false;
     globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.empty_directories, config.Status.WARNING, i18n.EMPTY_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.empty_directories, config.Status.WARNING, i18n.EMPTY_WARNING, .{args[0]});
     return print.messageSumReturn(true, args[1], print.warning, i18n.EMPTY_WARNING, .{args[0]});
 }
 
@@ -114,7 +114,7 @@ pub fn emptyDirectories(args: anytype) !bool {
 pub fn emptyFiles(args: anytype) !bool {
     if (args[2].size != 0) return false;
     globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.empty_files, config.Status.WARNING, i18n.EMPTY_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.empty_files, config.Status.WARNING, i18n.EMPTY_WARNING, .{args[0]});
     return print.messageSumReturn(true, args[1], print.warning, i18n.EMPTY_WARNING, .{args[0]});
 }
 
@@ -124,7 +124,7 @@ pub fn emptyRemoveDirectories(args: anytype) !bool {
 
     globals.clear_cache.store(true, .monotonic);
 
-    try output.add(&globals.output_results.empty_directories_remove, config.Status.REMOVED, "\"{s}\"", .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.empty_directories_remove, config.Status.REMOVED, "\"{s}\"", .{args[0]});
     try std.Io.Dir.deleteDirAbsolute(globals.init.io, args[0]);
     return print.messageSumReturn(true, args[1], print.removing, "\"{s}\"", .{args[0]});
 }
@@ -138,7 +138,7 @@ pub fn emptyRemoveFiles(args: anytype) !bool {
     globals.clear_cache.store(true, .monotonic);
 
     try std.Io.Dir.deleteFileAbsolute(globals.init.io, args[0]);
-    try output.add(&globals.output_results.empty_files_remove, config.Status.REMOVED, "\"{s}\"", .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.empty_files_remove, config.Status.REMOVED, "\"{s}\"", .{args[0]});
     return print.messageSumReturn(true, args[1], print.removing, "\"{s}\"", .{args[0]});
 }
 
@@ -158,32 +158,38 @@ fn filesCheck(newer: bool, time_ns: i96, file_result: *std.ArrayList(config.File
 
 /// Enables file search with newer access time
 pub fn filesNewerATime(args: anytype) !bool {
-    return filesCheck(true, args[2].*.atime.?.nanoseconds, &globals.output_results.files_newer_atime, args);
+    if (config.COMPTIME_JSON_OUTPUT) return filesCheck(true, args[2].*.atime.?.nanoseconds, &output.output_results.files_newer_atime, args);
+    return false;
 }
 
 /// Enables file search with newer change time
 pub fn filesNewerCTime(args: anytype) !bool {
-    return filesCheck(true, args[2].*.ctime.nanoseconds, &globals.output_results.files_newer_ctime, args);
+    if (config.COMPTIME_JSON_OUTPUT) return filesCheck(true, args[2].*.ctime.nanoseconds, &output.output_results.files_newer_ctime, args);
+    return false;
 }
 
 /// Enables file search with newer modified time
 pub fn filesNewerMTime(args: anytype) !bool {
-    return filesCheck(true, args[2].*.mtime.nanoseconds, &globals.output_results.files_newer_mtime, args);
+    if (config.COMPTIME_JSON_OUTPUT) return filesCheck(true, args[2].*.mtime.nanoseconds, &output.output_results.files_newer_mtime, args);
+    return false;
 }
 
 /// Enables file search with older modified time
 pub fn filesOlderATime(args: anytype) !bool {
-    return filesCheck(false, args[2].*.atime.?.nanoseconds, &globals.output_results.files_older_atime, args);
+    if (config.COMPTIME_JSON_OUTPUT) return filesCheck(false, args[2].*.atime.?.nanoseconds, &output.output_results.files_older_atime, args);
+    return false;
 }
 
 /// Enables file search with older change time
 pub fn filesOlderCTime(args: anytype) !bool {
-    return filesCheck(false, args[2].*.ctime.nanoseconds, &globals.output_results.files_older_ctime, args);
+    if (config.COMPTIME_JSON_OUTPUT) return filesCheck(false, args[2].*.ctime.nanoseconds, &output.output_results.files_older_ctime, args);
+    return false;
 }
 
 /// Enables file search with older modified time
 pub fn filesOlderMTime(args: anytype) !bool {
-    return filesCheck(false, args[2].*.mtime.nanoseconds, &globals.output_results.files_older_mtime, args);
+    if (config.COMPTIME_JSON_OUTPUT) return filesCheck(false, args[2].*.mtime.nanoseconds, &output.output_results.files_older_mtime, args);
+    return false;
 }
 
 /// Checks if full path length exceeds maximum allowed size
@@ -191,7 +197,7 @@ pub fn fullPathSize(args: anytype) !bool {
     if (args[0].len <= globals.config_parsed.value.MAX_FULL_PATH_SIZE) return false;
 
     globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.full_path_size, config.Status.WARNING, i18n.FULL_PATH_SIZE_WARNING, .{args[0], globals.config_parsed.value.MAX_FULL_PATH_SIZE});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.full_path_size, config.Status.WARNING, i18n.FULL_PATH_SIZE_WARNING, .{args[0], globals.config_parsed.value.MAX_FULL_PATH_SIZE});
     return print.messageSumReturn(true, args[1], print.warning, i18n.FULL_PATH_SIZE_WARNING, .{args[0], globals.config_parsed.value.MAX_FULL_PATH_SIZE});
 }
 
@@ -200,7 +206,7 @@ pub fn largeFiles(args: anytype) !bool {
     if (args[2].size <= globals.config_parsed.value.LARGE_FILE_SIZE) return false;
 
     globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.large_files, config.Status.WARNING, i18n.LARGE_FILES_WARNING, .{args[0], globals.config_parsed.value.LARGE_FILE_SIZE});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.large_files, config.Status.WARNING, i18n.LARGE_FILES_WARNING, .{args[0], globals.config_parsed.value.LARGE_FILE_SIZE});
     return print.messageSumReturn(true, args[1], print.warning, i18n.LARGE_FILES_WARNING, .{args[0], globals.config_parsed.value.LARGE_FILE_SIZE});
 }
 
@@ -212,7 +218,7 @@ pub fn lastAccess(args: anytype) !bool {
 
     globals.exit_warning.store(true, .monotonic);
 
-    try output.add(&globals.output_results.last_access_files, config.Status.WARNING, i18n.LAST_ACCESS_FILES_WARNING, .{args[0], globals.config_parsed.value.LAST_ACCESS_TIME});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.last_access_files, config.Status.WARNING, i18n.LAST_ACCESS_FILES_WARNING, .{args[0], globals.config_parsed.value.LAST_ACCESS_TIME});
     try print.warning(i18n.LAST_ACCESS_FILES_WARNING, .{args[0], globals.config_parsed.value.LAST_ACCESS_TIME});
     args[1].* += args[2].size;
     return true;
@@ -239,7 +245,7 @@ fn linkShortcutsOrRemove(total_items: *u64, remove_entry: bool) !void {
 
         if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
             if(globals.config_parsed.value.IGNORE_PATH_PATTERNS) {
-                if(globals.ignore_path_patterns.contains(absolute_path)) continue;
+                if(file_iterator.ignore_path_patterns.contains(absolute_path)) continue;
             }
         }
 
@@ -249,7 +255,7 @@ fn linkShortcutsOrRemove(total_items: *u64, remove_entry: bool) !void {
                 if (remove_entry) {
                     try std.Io.Dir.deleteFileAbsolute(globals.init.io, absolute_path);
                     total_items.* += 1;
-                    try output.add(&globals.output_results.links_shortcuts_remove, config.Status.REMOVED, "\"{s}\"", .{absolute_path});
+                    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts_remove, config.Status.REMOVED, "\"{s}\"", .{absolute_path});
                     try print.removing("\"{s}\"", .{absolute_path});
                     continue;
                 }
@@ -259,11 +265,11 @@ fn linkShortcutsOrRemove(total_items: *u64, remove_entry: bool) !void {
                 catch |err| {
                     _ = switch (err) {
                         error.FileNotFound => {
-                            try output.add(&globals.output_results.links_shortcuts, config.Status.ERROR, i18n.LINKS_SHORTCUTS_ERROR, .{absolute_path});
+                            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts, config.Status.ERROR, i18n.LINKS_SHORTCUTS_ERROR, .{absolute_path});
                             try core.exitCodeFn(total_items, print.err, i18n.LINKS_SHORTCUTS_ERROR, .{absolute_path});
                         },
                         else => {
-                            try output.add(&globals.output_results.links_shortcuts, config.Status.ERROR, i18n.ERROR_READING_FILE, .{absolute_path});
+                            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts, config.Status.ERROR, i18n.ERROR_READING_FILE, .{absolute_path});
                             try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, .{absolute_path});
                         }
                     };
@@ -276,7 +282,7 @@ fn linkShortcutsOrRemove(total_items: *u64, remove_entry: bool) !void {
         // Skips entries like pipes and sockets
         if (entry.kind != .file and entry.kind != .directory) {
             globals.exit_warning.store(true, .monotonic);
-            try output.add(&globals.output_results.links_shortcuts, config.Status.WARNING, i18n.LINKS_SHORTCUTS_WARNING, .{absolute_path});
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts, config.Status.WARNING, i18n.LINKS_SHORTCUTS_WARNING, .{absolute_path});
             try print.warning(i18n.LINKS_SHORTCUTS_WARNING, .{absolute_path});
             total_items.* += 1;
             continue;
@@ -296,13 +302,13 @@ fn linkShortcutsOrRemove(total_items: *u64, remove_entry: bool) !void {
             const chunk = try file_reader.interface.take(4);
 
             if (chunk.len != 4) {
-                try output.add(&globals.output_results.links_shortcuts, config.Status.ERROR, i18n.ERROR_READING_FILE, .{absolute_path});
+                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts, config.Status.ERROR, i18n.ERROR_READING_FILE, .{absolute_path});
                 try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, .{absolute_path});
                 continue;
             }
 
             if (!std.mem.eql(u8, globals.buffer[0..4], "\x4C\x00\x00\x00")) {
-                try output.add(&globals.output_results.links_shortcuts, config.Status.ERROR, i18n.ERROR_READING_FILE, .{absolute_path});
+                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts, config.Status.ERROR, i18n.ERROR_READING_FILE, .{absolute_path});
                 try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, .{absolute_path});
                 continue;
             }
@@ -312,13 +318,13 @@ fn linkShortcutsOrRemove(total_items: *u64, remove_entry: bool) !void {
             if (remove_entry) {
                 globals.clear_cache.store(true, .monotonic);
                 try std.Io.Dir.deleteFileAbsolute(globals.init.io, absolute_path);
-                try output.add(&globals.output_results.links_shortcuts_remove, config.Status.REMOVED, "\"{s}\"", .{absolute_path});
+                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts_remove, config.Status.REMOVED, "\"{s}\"", .{absolute_path});
                 try print.removing("\"{s}\"", .{absolute_path});
                 continue;
             }
 
             globals.exit_warning.store(true, .monotonic);
-            try output.add(&globals.output_results.links_shortcuts, config.Status.WARNING, i18n.LINKS_SHORTCUTS_WARNING, .{absolute_path});
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.links_shortcuts, config.Status.WARNING, i18n.LINKS_SHORTCUTS_WARNING, .{absolute_path});
             try print.warning(i18n.LINKS_SHORTCUTS_WARNING, .{absolute_path});
         }
     }
@@ -334,7 +340,7 @@ pub fn linkShortcuts(total_items: *u64) !bool {
 pub fn manyItemsDirectories(args: anytype) !bool {
     if (try countItems(args[0]) > globals.config_parsed.value.MAX_ITEMS_DIRECTORIES) {
         globals.exit_warning.store(true, .monotonic);
-        try output.add(&globals.output_results.many_items_directories, config.Status.WARNING, i18n.MANY_ITEMS_DIRECTORIES_WARNING, .{args[0], globals.config_parsed.value.MAX_ITEMS_DIRECTORIES});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.many_items_directories, config.Status.WARNING, i18n.MANY_ITEMS_DIRECTORIES_WARNING, .{args[0], globals.config_parsed.value.MAX_ITEMS_DIRECTORIES});
         return print.messageSumReturn(false, args[1], print.warning, i18n.MANY_ITEMS_DIRECTORIES_WARNING, .{args[0], globals.config_parsed.value.MAX_ITEMS_DIRECTORIES});
     }
     return false;
@@ -344,7 +350,7 @@ pub fn manyItemsDirectories(args: anytype) !bool {
 pub fn oneItemDirectories(args: anytype) !bool {
     if (try countItems(args[0]) == 1) {
         globals.exit_warning.store(true, .monotonic);
-        try output.add(&globals.output_results.one_item_directories, config.Status.WARNING, i18n.ONE_ITEM_DIRECTORIES_WARNING, .{args[0]});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.one_item_directories, config.Status.WARNING, i18n.ONE_ITEM_DIRECTORIES_WARNING, .{args[0]});
         return print.messageSumReturn(false, args[1], print.warning, i18n.ONE_ITEM_DIRECTORIES_WARNING, .{args[0]});
     }
     return false;
@@ -372,7 +378,7 @@ pub fn nonPortableCharacters(args: anytype) !bool {
 
 fn nonportable_chars_warning(args: anytype) !bool {
     globals.exit_warning.store(true, .monotonic);
-    try output.add(&globals.output_results.nonportable_chars, config.Status.WARNING, i18n.NONPORTABLE_CHARS_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.nonportable_chars, config.Status.WARNING, i18n.NONPORTABLE_CHARS_WARNING, .{args[0]});
     return print.messageSumReturn(false, args[1], print.warning, i18n.NONPORTABLE_CHARS_WARNING, .{args[0]});
 }
 
@@ -386,7 +392,7 @@ pub fn ownershipsPermissions(args: anytype) !bool {
     var count: bool = false;
 
     if ((args[2].permissions.toMode() & 0o777) == 0o777) {
-        try output.add(&globals.output_results.ownerships_permissions, config.Status.WARNING, i18n.OWNERSHIPS_PERMISSIONS_WARNING, .{args[0]});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.ownerships_permissions, config.Status.WARNING, i18n.OWNERSHIPS_PERMISSIONS_WARNING, .{args[0]});
         try print.warning(i18n.OWNERSHIPS_PERMISSIONS_WARNING, .{args[0]});
         count = true;
     }
@@ -396,13 +402,13 @@ pub fn ownershipsPermissions(args: anytype) !bool {
 
     const gidUid: Owner = try getOwner(path_z);
     if (!globals.ownership_UID.contains(gidUid.uid)) {
-        try output.add(&globals.output_results.ownerships_permissions, config.Status.WARNING, i18n.OWNERSHIPS_PERMISSIONS_UID_WARNING, .{args[0], gidUid.uid});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.ownerships_permissions, config.Status.WARNING, i18n.OWNERSHIPS_PERMISSIONS_UID_WARNING, .{args[0], gidUid.uid});
         try print.warning(i18n.OWNERSHIPS_PERMISSIONS_UID_WARNING, .{args[0], gidUid.uid});
         count = true;
     }
 
     if (!globals.ownership_GID.contains(gidUid.gid)) {
-        try output.add(&globals.output_results.ownerships_permissions, config.Status.WARNING, i18n.OWNERSHIPS_PERMISSIONS_GID_WARNING, .{args[0], gidUid.gid});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.ownerships_permissions, config.Status.WARNING, i18n.OWNERSHIPS_PERMISSIONS_GID_WARNING, .{args[0], gidUid.gid});
         try print.warning(i18n.OWNERSHIPS_PERMISSIONS_GID_WARNING, .{args[0], gidUid.gid});
         count = true;
     }

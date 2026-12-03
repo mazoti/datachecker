@@ -44,7 +44,7 @@ pub fn parseFiles(args: anytype) !bool {
 /// Prints error, set globals state and exits true
 fn parseError(args: anytype, err: anytype) !bool {
     core.debugPrintError(err);
-    try output.add(&globals.output_results.parse_files, config.Status.ERROR, i18n.PARSE_FILES_ERROR, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.ERROR, i18n.PARSE_FILES_ERROR, .{args[0]});
     try core.exitCodeFn(args[1], print.err, i18n.PARSE_FILES_ERROR, .{args[0]});
     globals.exit_error.store(true, .monotonic);
     return true;
@@ -55,7 +55,7 @@ fn parseStreamTooLongError(args: anytype, err: anytype) !bool {
     core.debugPrintError(err);
 
     if (err == error.StreamTooLong) {
-        try output.add(&globals.output_results.parse_files, config.Status.ERROR, i18n.ERROR_STREAM_TOO_LONG, .{args[0]});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.ERROR, i18n.ERROR_STREAM_TOO_LONG, .{args[0]});
         try core.exitCodeFn(args[1], print.err, i18n.ERROR_STREAM_TOO_LONG, .{args[0]});
         return true;
     }
@@ -385,7 +385,7 @@ fn decompressZST(args: anytype) !bool {
 }
 
 fn parse_ok(args: anytype) !bool {
-    try output.add(&globals.output_results.parse_files, config.Status.OK, "{s}", .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.OK, "{s}", .{args[0]});
     try print.stdout("\n\t\t");
     try print.ok("{s}", .{args[0]});
     return false;

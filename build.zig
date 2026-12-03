@@ -37,7 +37,6 @@ const Modules = struct {
     config:        *Module,
     core:          *Module,
     data:          *Module,
-    decorators:    *Module,
     file_iterator: *Module,
     globals:       *Module,
     i18n:          *Module,
@@ -59,7 +58,6 @@ const Modules = struct {
         });
 
         const globals: *Module = newModule(b, "src/globals.zig", target, optimize, &.{
-            .{ .name = "ahocorasick" , .module = ahocorasick },
             .{ .name = "config"      , .module = config      },
         });
 
@@ -70,10 +68,11 @@ const Modules = struct {
         });
 
         const file_iterator: *Module = newModule(b, "src/file_iterator.zig", target, optimize, &.{
-            .{ .name = "config"  , .module = config },
-            .{ .name = "globals" , .module = globals },
-            .{ .name = "i18n"    , .module = i18n    },
-            .{ .name = "print"   , .module = print   },
+            .{ .name = "ahocorasick" , .module = ahocorasick },
+            .{ .name = "config"      , .module = config      },
+            .{ .name = "globals"     , .module = globals     },
+            .{ .name = "i18n"        , .module = i18n        },
+            .{ .name = "print"       , .module = print       },
         });
 
         const output: *Module = newModule(b, "src/output.zig", target, optimize, &.{
@@ -83,18 +82,10 @@ const Modules = struct {
             .{ .name = "print"       , .module = print       },
         });
 
-        const decorators: *Module = newModule(b, "src/decorators.zig", target, optimize, &.{
-            .{ .name = "config"        , .module = config        },
-            .{ .name = "file_iterator" , .module = file_iterator },
-            .{ .name = "globals"       , .module = globals       },
-            .{ .name = "print"         , .module = print         },
-        });
-
         const core: *Module = newModule(b, "src/modules/core.zig", target, optimize, &.{
             .{ .name = "ahocorasick"   , .module = ahocorasick   },
             .{ .name = "config"        , .module = config        },
             .{ .name = "data"          , .module = data          },
-            .{ .name = "decorators"    , .module = decorators    },
             .{ .name = "globals"       , .module = globals       },
             .{ .name = "file_iterator" , .module = file_iterator },
             .{ .name = "i18n"          , .module = i18n          },
@@ -107,13 +98,11 @@ const Modules = struct {
         icon.addWin32ResourceFile(.{ .file = b.path("resources/properties.rc") });
 
         const main: *Module = newModule(b, "src/main.zig", target, optimize, &.{
-            .{ .name = "ahocorasick" , .module = ahocorasick },
             .{ .name = "config"      , .module = config      },
             .{ .name = "core"        , .module = core        },
             .{ .name = "globals"     , .module = globals     },
             .{ .name = "icon"        , .module = icon        },
             .{ .name = "i18n"        , .module = i18n        },
-            .{ .name = "output"      , .module = output      },
             .{ .name = "print"       , .module = print       },
         });
 
@@ -122,7 +111,6 @@ const Modules = struct {
             .config        = config,
             .core          = core,
             .data          = data,
-            .decorators    = decorators,
             .file_iterator = file_iterator,
             .globals       = globals,
             .i18n          = i18n,

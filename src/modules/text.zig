@@ -60,7 +60,7 @@ pub fn endOfLine(total_items: *u64) !bool {
 }
 
 fn eol_error(ret_value: bool, comptime fmt_msg: []const u8, args: anytype) !bool {
-    try output.add(&globals.output_results.end_of_line, config.Status.ERROR, fmt_msg, args);
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.end_of_line, config.Status.ERROR, fmt_msg, args);
     try print.err(fmt_msg, args);
     return ret_value;
 }
@@ -68,7 +68,7 @@ fn eol_error(ret_value: bool, comptime fmt_msg: []const u8, args: anytype) !bool
 fn eol_warning(args: anytype) !void {
     globals.exit_warning.store(true, .monotonic);
     args[1].* += 1;
-    try output.add(&globals.output_results.end_of_line, config.Status.WARNING, i18n.END_OF_LINE_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.end_of_line, config.Status.WARNING, i18n.END_OF_LINE_WARNING, .{args[0]});
     return print.warning(i18n.END_OF_LINE_WARNING, .{args[0]});
 }
 
@@ -108,7 +108,7 @@ pub fn utf8Encoding(args: anytype) !bool {
                 core.debugPrintError(err);
 
                 if (err == error.StreamTooLong) {
-                    try output.add(&globals.output_results.utf8_encoding, config.Status.ERROR, i18n.ERROR_STREAM_TOO_LONG, .{args[0]});
+                    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.utf8_encoding, config.Status.ERROR, i18n.ERROR_STREAM_TOO_LONG, .{args[0]});
                     try core.exitCodeFn(args[1], print.err, i18n.ERROR_STREAM_TOO_LONG, .{args[0]});
                     return false;
                 }
@@ -120,7 +120,7 @@ pub fn utf8Encoding(args: anytype) !bool {
 
     if (!std.unicode.utf8ValidateSlice(file_contents)) {
         globals.exit_warning.store(true, .monotonic);
-        try output.add(&globals.output_results.utf8_encoding, config.Status.WARNING, i18n.UTF8_ENCODING_WARNING, .{args[0]});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.utf8_encoding, config.Status.WARNING, i18n.UTF8_ENCODING_WARNING, .{args[0]});
         return print.messageSumReturn(true, args[1], print.warning, i18n.UTF8_ENCODING_WARNING, .{args[0]});
     }
     return false;

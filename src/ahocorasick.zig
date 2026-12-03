@@ -125,6 +125,10 @@ pub const AhoCorasick = struct {
     pub fn start(self: *Self) void { self.current = self.root; }
 };
 
+// ---------------------------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------------------------
+
 test "Pattern matching" {
     var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();

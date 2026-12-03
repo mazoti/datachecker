@@ -2,7 +2,6 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const builtin = @import("builtin");
 const config  = @import("config");
 const globals = @import("globals");
 const i18n    = @import("i18n");
@@ -90,13 +89,13 @@ fn core(comptime fmt: []const u8, comptime ansi_color: []const u8, comptime prin
 }
 
 /// Prints duplicate files grouped by size
-pub fn duplicateFiles(duplicates: *const std.ArrayList(std.ArrayList([]u8)), remove_duplicate: bool) !void {
+pub fn duplicateFiles(duplicates: *const std.ArrayList(std.ArrayList([]u8)), remove_duplicate: bool, cache: *const std.StringHashMap(std.Io.File.Stat)) !void {
     if (!config.COMPTIME_STDOUT) return;
     try print_mutex.lock(globals.init.io);
     defer print_mutex.unlock(globals.init.io);
 
     for (duplicates.items) |results_list| {
-        const stat: std.Io.File.Stat = globals.file_stats.get(results_list.items[0]) orelse try std.Io.Dir.cwd().statFile(globals.init.io, results_list.items[0], .{});
+        const stat: std.Io.File.Stat = cache.get(results_list.items[0]) orelse try std.Io.Dir.cwd().statFile(globals.init.io, results_list.items[0], .{});
 
         const plural: []const u8 = if (stat.size == 1) "byte:" else "bytes:";
         try stdout_write_flush(if (config.COMPTIME_EMOJI_COLOR) try std.fmt.bufPrint(globals.buffer, "\n\t\t\x1b[33m{} {s}\x1b[0m\n", .{ stat.size, plural })

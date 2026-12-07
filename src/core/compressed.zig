@@ -5,14 +5,12 @@
 const config  = @import("config");
 const core    = @import("core.zig");
 const globals = @import("globals");
-const i18n    = @import("i18n");
 const output  = @import("output");
-const print   = @import("print");
 const std     = @import("std");
 
 const CompressFunction = *const fn ([]const u8, *u64, *std.Io.File.Reader) anyerror!bool;
 
-const command_map = std.StaticStringMap(CompressFunction).initComptime(.{
+const command_map = if (config.COMPTIME_COMPRESSED_FILES) std.StaticStringMap(CompressFunction).initComptime(.{
     .{ ".bz2"  , checkBZIP2 },
     .{ ".docx" , checkZIP   },
     .{ ".epub" , checkZIP   },
@@ -21,7 +19,7 @@ const command_map = std.StaticStringMap(CompressFunction).initComptime(.{
     .{ ".pptx" , checkZIP   },
     .{ ".xlsx" , checkZIP   },
     .{ ".zip"  , checkZIP   },
-});
+}) else void;
 
 /// Core checking logic for a single file
 pub fn check(args: anytype) !bool {
@@ -77,9 +75,9 @@ fn checkZIP(fullpath: []const u8, total_items: *u64, file_reader: *std.Io.File.R
     if (try core.readExactChunk(file_reader, 16, fullpath, total_items)) |chunk| {
         // If compression method > 8, it's a special/enhanced method
         if(chunk[8] > 8) {
-            try print.check(i18n.COMPRESSED_FILES_CHECK, .{fullpath});
+            try output.check(config.COMPRESSED_FILES_CHECK, .{fullpath});
             total_items.* += 1;
-            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.CHECK, i18n.COMPRESSED_FILES_CHECK, .{fullpath});
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.CHECK, config.COMPRESSED_FILES_CHECK, .{fullpath});
             return true;
         }
 
@@ -92,15 +90,15 @@ fn checkZIP(fullpath: []const u8, total_items: *u64, file_reader: *std.Io.File.R
 }
 
 fn compressed_error(total_items: *u64, args: anytype) !bool {
-    try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, args);
-    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.ERROR, i18n.ERROR_READING_FILE, args);
+    try core.exitCodeFn(total_items, output.err, config.ERROR_READING_FILE, args);
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.ERROR, config.ERROR_READING_FILE, args);
     return true;
 }
 
 fn compressed_warning(total_items: *u64, args: anytype) !bool {
-    globals.exit_warning.store(true, .monotonic);
-    try print.warning(i18n.COMPRESSED_FILES_WARNING, args);
+    if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_warning.store(true, .monotonic);
+    try output.warning(config.COMPRESSED_FILES_WARNING, args);
     total_items.* += 1;
-    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.WARNING, i18n.COMPRESSED_FILES_WARNING, args);
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.compressed_files, config.Status.WARNING, config.COMPRESSED_FILES_WARNING, args);
     return true;
 }

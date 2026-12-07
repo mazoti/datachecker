@@ -7,12 +7,10 @@
 
 const config        = @import("config");
 const core          = @import("core.zig");
-const file_iterator = @import("file_iterator");
+const data_iterator = @import("data_iterator");
 const globals       = @import("globals");
-const i18n          = @import("i18n");
 const modules       = @import("../core.zig");
 const output        = @import("output");
-const print         = @import("print");
 const std           = @import("std");
 
 pub fn check(total_items: *u64, remove_duplicate: bool) !void {
@@ -23,7 +21,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
     try core.groupFileBySize(&same_size_files_map);
     try core.removeUniques  (&same_size_files_map);
 
-    const max_jobs_limit: std.Io.Limit = std.Io.Limit.limited64(globals.config_parsed.value.MAX_JOBS);
+    const max_jobs_limit: std.Io.Limit = std.Io.Limit.limited64(config.config_parsed.value.MAX_JOBS);
 
     var parallel_threaded: std.Io.Threaded = std.Io.Threaded.init(globals.init.arena.allocator(), .{.async_limit = max_jobs_limit,
         .concurrent_limit = max_jobs_limit, .environ = std.process.Environ.empty });
@@ -72,8 +70,8 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
 
             try core.groupSameFiles(&removed_list_map, &results, total_items, remove_duplicate);
             core.removeUniquesArrayList(&results);
-            try print.duplicateFiles(&results, remove_duplicate, &file_iterator.file_stats);
-            if (config.COMPTIME_JSON_OUTPUT) try output.addDuplicates(&output.output_results.duplicate_files, &results, &file_iterator.file_stats);
+            try output.duplicateFiles(&results, remove_duplicate, &data_iterator.file_stats);
+            if (config.COMPTIME_JSON_OUTPUT) try output.addDuplicates(&output.output_results.duplicate_files, &results, &data_iterator.file_stats);
         }
     }
 }
@@ -88,16 +86,16 @@ void {
 
     // Blake3 chosen for: fast performance, strong collision resistance, streaming capability
     modules.hashFile(std.crypto.hash.Blake3, filepath, &file_hash) catch |err| {
-        globals.exit_error.store(true, .monotonic);
-        _ = print.err(i18n.ERROR_HASH_FILE, .{filepath, err}) catch |err_inside| {
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+        _ = output.err(config.ERROR_HASH_FILE, .{filepath, err}) catch |err_inside| {
             modules.debugPrintError(err_inside);
         };
         return;
     };
 
     const append_data: []const u8 = globals.init.arena.allocator().dupe(u8, filepath) catch |err| {
-        globals.exit_error.store(true, .monotonic);
-        _ = print.err(i18n.ERROR_ALLOC_MEM, .{filepath, err}) catch |err_inside| {
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+        _ = output.err(config.ERROR_ALLOC_MEM, .{filepath, err}) catch |err_inside| {
             modules.debugPrintError(err_inside);
         };
         return;
@@ -106,7 +104,7 @@ void {
     errdefer globals.init.arena.allocator().free(append_data);
 
     globals.mutex.lock(globals.init.io) catch |err| {
-        globals.exit_error.store(true, .monotonic);
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
         modules.debugPrintError(err);
         return;
     };
@@ -115,8 +113,8 @@ void {
         // Case 1: Hash already exists - append to existing list (duplicate detected)
         if (map_hash.getPtr(file_hash)) |paths| {
             paths.append(globals.init.arena.allocator(), append_data) catch |err| {
-                globals.exit_error.store(true, .monotonic);
-                _ = print.err(i18n.ERROR_APPEND_PATH, .{err}) catch |err_inside| {
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+                _ = output.err(config.ERROR_APPEND_PATH, .{err}) catch |err_inside| {
                     modules.debugPrintError(err_inside);
                 };
             };
@@ -126,8 +124,8 @@ void {
         // Case 2: New hash - create entry. This is the first file with this hash value
         var path_list: std.array_list.Aligned([]const u8, null) = std.ArrayList([]const u8).empty;
         path_list.append(globals.init.arena.allocator(), append_data) catch |err| {
-            globals.exit_error.store(true, .monotonic);
-            _ = print.err(i18n.ERROR_APPEND_PATH, .{err}) catch |err_inside| {
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+            _ = output.err(config.ERROR_APPEND_PATH, .{err}) catch |err_inside| {
                 modules.debugPrintError(err_inside);
             };
             return;
@@ -135,8 +133,8 @@ void {
 
         // Insert new hash entry into map - subsequent files with same hash will hit Case 1
         map_hash.put(globals.init.arena.allocator(), file_hash, path_list) catch |err| {
-            globals.exit_error.store(true, .monotonic);
-            _ = print.err(i18n.ERROR_INSERT_HASHMAP, .{err}) catch |err_inside| {
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+            _ = output.err(config.ERROR_INSERT_HASHMAP, .{err}) catch |err_inside| {
                 modules.debugPrintError(err_inside);
             };
             return;

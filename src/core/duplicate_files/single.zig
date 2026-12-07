@@ -4,11 +4,9 @@
 
 const config        = @import("config");
 const core          = @import("core.zig");
-const file_iterator = @import("file_iterator");
+const data_iterator = @import("data_iterator");
 const globals       = @import("globals");
-const i18n          = @import("i18n");
 const output        = @import("output");
-const print         = @import("print");
 const std           = @import("std");
 
 // Finds all duplicated files using a single thread
@@ -42,7 +40,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
         try core.groupSameFiles(&removed_list, &results, total_items, remove_duplicate);
         core.removeUniquesArrayList(&results);
 
-        try print.duplicateFiles(&results, remove_duplicate, &file_iterator.file_stats);
-        if (config.COMPTIME_JSON_OUTPUT) try output.addDuplicates(&output.output_results.duplicate_files, &results, &file_iterator.file_stats);
+        try output.duplicateFiles(&results, remove_duplicate, &data_iterator.file_stats);
+        if (config.COMPTIME_JSON_OUTPUT) try output.addDuplicates(&output.output_results.duplicate_files, &results, &data_iterator.file_stats);
     }
 }

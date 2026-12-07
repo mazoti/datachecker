@@ -6,8 +6,7 @@
 const config      = @import("config");
 const core        = @import("core");
 const globals     = @import("globals");
-const i18n        = @import("i18n");
-const print       = @import("print");
+const output      = @import("output");
 const std         = @import("std");
 
 /// Changes terminal codepage on Windows
@@ -82,17 +81,17 @@ pub const help_version_map = FlagMap.initComptime(.{
     .{ "config"      , &core.createConfig  },
     .{ "configure"   , &core.createConfig  },
 
-    .{ "--help"      , &print.printHelp    },
-    .{ "-?"          , &print.printHelp    },
-    .{ "-h"          , &print.printHelp    },
-    .{ "/?"          , &print.printHelp    },
-    .{ "/h"          , &print.printHelp    },
-    .{ "help"        , &print.printHelp    },
+    .{ "--help"      , &output.printHelp    },
+    .{ "-?"          , &output.printHelp    },
+    .{ "-h"          , &output.printHelp    },
+    .{ "/?"          , &output.printHelp    },
+    .{ "/h"          , &output.printHelp    },
+    .{ "help"        , &output.printHelp    },
 
-    .{ "--version"   , &print.printVersion },
-    .{ "-v"          , &print.printVersion },
-    .{ "/v"          , &print.printVersion },
-    .{ "version"     , &print.printVersion },
+    .{ "--version"   , &output.printVersion },
+    .{ "-v"          , &output.printVersion },
+    .{ "/v"          , &output.printVersion },
+    .{ "version"     , &output.printVersion },
 });
 
 /// Enabled commands, four spellings each
@@ -114,19 +113,35 @@ pub const command_map = blk: {
     break :blk FlagMap.initComptime(entries[0..count].*);
 };
 
+pub fn main(system_init: std.process.Init) !void {
+    if (@import("builtin").os.tag == .windows) {
+        if (!SetConsoleOutputCP(65001).toBool()) return error.SetConsoleOutputCPFailed;
+    }
+
+    init(&system_init) catch |err| blk:{
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+        core.debugPrintError(err);
+        break :blk;
+    };
+
+    std.process.exit(exitCode());
+}
+
 /// Returns system exit code: 0 (no problems), 1 (errors), 2 (warnings)
 fn exitCode() u8 {
-    if (globals.exit_error.load(.monotonic))   return 1;
-    if (globals.exit_warning.load(.monotonic)) return 2;
+    if (config.COMPTIME_SYSTEM_EXIT_CODE) {
+        if (globals.exit_error.load(.monotonic))   return 1;
+        if (globals.exit_warning.load(.monotonic)) return 2;
+    }
     return 0;
 }
 
 fn args1_error(args_err: anyerror) !void {
     if (args_err == error.FileNotFound) {
-        try print.printHelp();
-        return print.waitForEnter();
+        try output.printHelp();
+        return output.waitForEnter();
     }
-    try print.waitForEnter();
+    try output.waitForEnter();
     return args_err;
 }
 
@@ -134,14 +149,14 @@ fn checkDirectory(args: []const [:0]const u8, check_directory: *[]u8) !bool {
     if (args.len > 1) {
         check_directory.* = try globals.init.arena.allocator().dupe(u8, args[args.len - 1]);
     } else {
-        if (std.mem.eql(u8, globals.config_parsed.value.INPUT_FOLDER, ".")) {
+        if (std.mem.eql(u8, config.config_parsed.value.INPUT_FOLDER, ".")) {
             check_directory.* = try std.process.currentPathAlloc(globals.init.io, globals.init.arena.allocator());
         } else {
-            if (globals.config_parsed.value.INPUT_FOLDER.len == 0) {
-                globals.exit_error.store(true, .monotonic);
+            if (config.config_parsed.value.INPUT_FOLDER.len == 0) {
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return true;
             }
-            check_directory.* = try globals.init.arena.allocator().dupe(u8, globals.config_parsed.value.INPUT_FOLDER);
+            check_directory.* = try globals.init.arena.allocator().dupe(u8, config.config_parsed.value.INPUT_FOLDER);
         }
     }
     return false;
@@ -160,12 +175,12 @@ fn init(system_init: *const std.process.Init) !void {
     globals.memory_limit = @intCast(@min(half_memory, std.math.maxInt(usize)));
 
     if(config.COMPTIME_STDOUT) {
-        print.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
-        print.file_writer_stdout_interface = &print.file_writer_stdout.interface;
+        output.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
+        output.file_writer_stdout_interface = &output.file_writer_stdout.interface;
     }
 
     // Prints banner before any processing to provide immediate feedback in slow operations
-    try print.banner();
+    try output.banner();
 
     const args: []const [:0]const u8 = try globals.init.minimal.args.toSlice(globals.init.arena.allocator());
 
@@ -176,55 +191,55 @@ fn init(system_init: *const std.process.Init) !void {
     if (args.len == 2) {
         if (help_version_map.get(args[1])) |func| {
             try func();
-            return print.waitForEnter();
+            return output.waitForEnter();
         }
     }
 
     // Loads configurations from config.json or uses default values
-    const must_clean: bool = loadLocal(&globals.config_file, config.COMPTIME_CONFIG_FILE_NAME, &globals.config_parsed, globals.init.io, globals.init.arena.allocator()) catch |err| {
-        try print.stopError(i18n.ERROR_CONFIG_FILE_PARSE);
-        try print.waitForEnter();
+    const must_clean: bool = loadLocal(&config.config_file, config.COMPTIME_CONFIG_FILE_NAME, &config.config_parsed, globals.init.io, globals.init.arena.allocator()) catch |err| {
+        try output.stopError(config.ERROR_CONFIG_FILE_PARSE);
+        try output.waitForEnter();
         return err;
     };
 
-    defer config.deinit(&globals.config_file, &globals.config_parsed, globals.init.arena.allocator(), must_clean);
+    defer config.deinit(globals.init.arena.allocator(), must_clean);
 
-    if (must_clean) try print.alignedOk(i18n.CONFIG_MESSAGE_HEADER) else try print.alignedOk(i18n.CONFIG_MESSAGE_HEADER_DEFAULT);
+    if (must_clean) try output.alignedOk(config.CONFIG_MESSAGE_HEADER) else try output.alignedOk(config.CONFIG_MESSAGE_HEADER_DEFAULT);
 
     // CPU count detection for optimal parallelism
-    if (globals.config_parsed.value.MAX_JOBS == 0) {
+    if (config.config_parsed.value.MAX_JOBS == 0) {
         const cpu_count: usize = std.Thread.getCpuCount() catch 1;
-        globals.config_parsed.value.MAX_JOBS = @max(1, cpu_count);
+        config.config_parsed.value.MAX_JOBS = @max(1, cpu_count);
     }
 
-    if (try checkDirectory(args, &check_directory)) return print.stopWaitError(i18n.ERROR_EMPTY_PATH);
+    if (try checkDirectory(args, &check_directory)) return output.stopWaitError(config.ERROR_EMPTY_PATH);
     defer globals.init.arena.allocator().free(check_directory);
 
     if (check_directory.len == 0) {
-        globals.exit_error.store(true, .monotonic);
-        return print.stopWaitError(i18n.ERROR_EMPTY_PATH);
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+        return output.stopWaitError(config.ERROR_EMPTY_PATH);
     }
 
     // Replaces a trailing ".
     if (check_directory[check_directory.len - 1] == '"') check_directory[check_directory.len - 1] = std.fs.path.sep;
 
-    globals.buffer = try globals.init.arena.allocator().alloc(u8, globals.config_parsed.value.BUFFER_SIZE);
+    globals.buffer = try globals.init.arena.allocator().alloc(u8, config.config_parsed.value.BUFFER_SIZE);
     defer globals.init.arena.allocator().free(globals.buffer);
 
     // Prevents bugs with odd sizes of buffer
-    globals.buffer_size  = globals.config_parsed.value.BUFFER_SIZE / 2;
+    globals.buffer_size  = config.config_parsed.value.BUFFER_SIZE / 2;
     globals.buffer_total = globals.buffer_size * 2;
 
     // Checks input directory
     globals.input_directory = if (std.fs.path.isAbsolute(check_directory))
         std.Io.Dir.openDirAbsolute(globals.init.io, check_directory, .{ .iterate = true }) catch |err| {
-            try print.stopWaitError(i18n.ERROR_INPUT_DIRECTORY);
+            try output.stopWaitError(config.ERROR_INPUT_DIRECTORY);
             return err;
         }
     else
         // Relative paths
         std.Io.Dir.cwd().openDir(globals.init.io, check_directory, .{ .iterate = true }) catch |err| {
-            try print.stopWaitError(i18n.ERROR_INPUT_DIRECTORY);
+            try output.stopWaitError(config.ERROR_INPUT_DIRECTORY);
             return err;
         };
 
@@ -233,23 +248,23 @@ fn init(system_init: *const std.process.Init) !void {
     // Get absolute path of input directory directory
     globals.absolute_input_path = try globals.input_directory.realPathFileAlloc(globals.init.io, ".", globals.init.arena.allocator());
     globals.now                 = std.Io.Clock.real.now(globals.init.io);
-    globals.semaphore           = std.Io.Semaphore { .permits = globals.config_parsed.value.MAX_JOBS };
+    globals.semaphore           = std.Io.Semaphore { .permits = config.config_parsed.value.MAX_JOBS };
 
     try core.init();
     defer core.deinit();
 
     if (args.len > 2) {
         if (command_map.get(args[1])) |func| {
-            globals.config_parsed.value.ENABLE_CACHE = false;
+            config.config_parsed.value.ENABLE_CACHE = false;
             try func();
         } else {
-            try print.stdout("\x1b[2K\r\t");
-            try print.err(i18n.ERROR_COMMAND_NOT_FOUND, .{args[1]});
-            globals.exit_error.store(true, .monotonic);
+            try output.stdout("\x1b[2K\r\t");
+            try output.err(config.ERROR_COMMAND_NOT_FOUND, .{args[1]});
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
         }
     } else try core.run();  // Runs all enabled check modules
 
-    return print.waitForEnter();
+    return output.waitForEnter();
 }
 
 /// Attempts to load configuration from a local "config.json" file in the current working directory
@@ -271,21 +286,9 @@ fn loadLocal(config_file: *[]const u8, config_file_path: []const u8, config_pars
     return must_clean;
 }
 
-pub fn main(system_init: std.process.Init) !void {
-    if (@import("builtin").os.tag == .windows) {
-        if (!SetConsoleOutputCP(65001).toBool()) return error.SetConsoleOutputCPFailed;
-    }
-
-    init(&system_init) catch |err| blk:{
-        globals.exit_error.store(true, .monotonic);
-        core.debugPrintError(err);
-        break :blk;
-    };
-
-    std.process.exit(exitCode());
-}
-
-// ==============================================================================================================================================
+// ---------------------------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------------------------
 
 test "Empty config file loads default configuration" {
     var gpa: std.heap.DebugAllocator(.{}) = .init;
@@ -369,7 +372,7 @@ test "Valid config file" {
     var config_file: []const u8 = "empty";
 
     const result: bool = try loadLocal(&config_file, "config_valid.json", &config_parsed, tmp.io(), gpa.allocator());
-    defer config.deinit(&config_file, &config_parsed, gpa.allocator(), result);
+    defer config.deinit(gpa.allocator(), result);
 
     try std.testing.expect(result);
 }

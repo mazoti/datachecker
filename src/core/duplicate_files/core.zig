@@ -6,12 +6,10 @@
 const config        = @import("config");
 const dup_parallel  = @import("parallel.zig");
 const dup_single    = @import("single.zig");
-const file_iterator = @import("file_iterator");
+const data_iterator = @import("data_iterator");
 const globals       = @import("globals");
-const i18n          = @import("i18n");
 const modules       = @import("../core.zig");
 const output        = @import("output");
-const print         = @import("print");
 const std           = @import("std");
 
 pub fn check(total_items: *u64) !bool {
@@ -57,7 +55,7 @@ fn cleanList(comptime T: type, list: *T) void {
 /// Uses cache-first strategy to avoid redundant filesystem stat calls
 pub fn groupFileBySize(map: *std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8))) !void {
     var total_items: u64 = 0;
-    var fi: file_iterator.FileIterator = try file_iterator.FileIterator.init(globals.init.arena.allocator());
+    var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
 
     while (try fi.next(&total_items)) |entry| {
@@ -174,7 +172,7 @@ fn sameFile(filepath1: []const u8, filepath2: []const u8) !bool {
         const chunk1: []u8 = file_reader1.interface.take(globals.buffer_size) catch |err| blk: switch (err) {
             error.EndOfStream => break :blk file_reader1.interface.buffer[0..file_reader1.interface.end],
             else => {
-                globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return err;
             },
         };
@@ -182,7 +180,7 @@ fn sameFile(filepath1: []const u8, filepath2: []const u8) !bool {
         const chunk2: []u8 = file_reader2.interface.take(globals.buffer_size) catch |err| blk: switch (err) {
             error.EndOfStream => break :blk file_reader2.interface.buffer[0..file_reader2.interface.end],
             else => {
-                globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return err;
             },
         };

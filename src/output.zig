@@ -15,22 +15,319 @@
 const builtin = @import("builtin");
 const config  = @import("config");
 const globals = @import("globals");
-const i18n    = @import("i18n");
-const print   = @import("print");
 const std     = @import("std");
 
 /// ANSI: move the cursor up two lines.
 const cursor_up_2_lines = "\x1b[2A";
 
+/// Moves the cursor one line up and clears that line
+const up_clear = "\x1b[1A\x1b[2K";
+
 /// JSON output data file
-pub var output_results: config.Output    = if (config.COMPTIME_JSON_OUTPUT) undefined else {};
-var buffer_arraylist_mutex: std.Io.Mutex = if (config.COMPTIME_JSON_OUTPUT) std.Io.Mutex {.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked) } else void;
+pub var output_results: config.Output = if (config.COMPTIME_JSON_OUTPUT) undefined else {};
+
+var output_mutex: std.Io.Mutex = if (config.COMPTIME_STDOUT or config.COMPTIME_JSON_OUTPUT) std.Io.Mutex { .state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked) } else void;
+
+/// Terminal I/O operations
+pub var file_writer_stdout:           std.Io.File.Writer = if (config.COMPTIME_STDOUT) undefined else void;
+pub var file_writer_stdout_interface: *std.Io.Writer     = if (config.COMPTIME_STDOUT) undefined else void;
+
+/// Redirects output to stdout
+fn stdout_write_flush(str: []const u8) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try file_writer_stdout.interface.writeAll(str);
+    return file_writer_stdout.interface.flush();
+}
+
+/// Redirects output to stdout
+pub fn stdout(str: []const u8) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    return stdout_write_flush(str);
+}
+
+// Prints spaces and a colored (or not) status
+fn alignedCore(message: []const u8, comptime status_message: []const u8, comptime color_code: []const u8) !void {
+    try stdout_write_flush(try std.fmt.bufPrint(&globals.max_path_buffer, "\t{s}{s}", .{up_clear, message}));
+
+    if (config.ALIGNED_SPACES > message.len) {
+        for (0..(config.ALIGNED_SPACES - message.len)) |_| { _ = try stdout_write_flush(" "); }
+
+        if (config.COMPTIME_EMOJI_COLOR) {
+            return stdout_write_flush(try std.fmt.bufPrint(&globals.max_path_buffer, "\x1b[{s}m{s}\x1b[0m", .{color_code, status_message}));
+        }
+    }
+    return stdout_write_flush(status_message);
+}
+
+/// Prints message with aligned "DISABLED" status (moves cursor up and clears line)
+pub fn alignedDisabled(comptime message: []const u8) !void {
+    if (!config.COMPTIME_STDOUT) return;
+
+    try header(message);
+
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    return alignedCore(message, config.DISABLED_MESSAGE, "31");
+}
+
+/// Prints message with aligned "OK" status (moves cursor up and clears line)
+pub fn alignedOk(message: []const u8) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    return alignedCore(message, config.OK_MESSAGE, "32");
+}
+
+/// Prints message with a green "CHECK" on the left
+pub fn check(comptime fmt: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    if (try cleanPath(fmt, "\x1b[32m", config.CHECK_MESSAGE, args)) return;
+    if (try cleanPath2Strings(fmt, "\x1b[32m", config.CHECK_MESSAGE, args)) return;
+    return core(fmt, "\x1b[32m", config.CHECK_MESSAGE, args);
+}
+
+/// Core printing function with optional ANSI color codes
+fn core(comptime fmt: []const u8, comptime ansi_color: []const u8, comptime print_message: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+
+    // ANSI color format: ESC[<code>m <text> ESC[0m (reset)
+    const fmt_str: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, fmt, args);
+    return stdout_write_flush(if (config.COMPTIME_EMOJI_COLOR) try std.fmt.bufPrint(globals.buffer, "{s}{s}\x1b[0m{s}", .{ ansi_color, print_message, fmt_str })
+        else try std.fmt.bufPrint(globals.buffer, "{s}{s}", .{ print_message, fmt_str }));
+}
+
+/// Prints duplicate files grouped by size
+pub fn duplicateFiles(duplicates: *const std.ArrayList(std.ArrayList([]u8)), remove_duplicate: bool, cache: *const std.StringHashMap(std.Io.File.Stat)) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    for (duplicates.items) |results_list| {
+        const stat: std.Io.File.Stat = cache.get(results_list.items[0]) orelse try std.Io.Dir.cwd().statFile(globals.init.io, results_list.items[0], .{});
+
+        const plural: []const u8 = if (stat.size == 1) "byte:" else "bytes:";
+        try stdout_write_flush(if (config.COMPTIME_EMOJI_COLOR) try std.fmt.bufPrint(globals.buffer, "\n\t\t\x1b[33m{} {s}\x1b[0m\n", .{ stat.size, plural })
+            else try std.fmt.bufPrint(globals.buffer, "\n\t\t{} {s}\n", .{ stat.size, plural }));
+
+        if (remove_duplicate) {
+            // Does not remove first item
+            if (config.COMPTIME_EMOJI_COLOR) {
+                try stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "\n\t\t\t\x1b[32m{s}\x1b[0m{s}", .{config.KEEPING_MESSAGE, results_list.items[0]}));
+                for (results_list.items[1..]) |result| {
+                    const noEOL_str: []const u8 = removeEOL(result, &globals.max_path_buffer);
+                    try stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "\n\t\t\t\x1b[31m{s}\x1b[0m{s}", .{config.REMOVING_MESSAGE, noEOL_str}));
+                }
+            } else {
+                try stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "\n\t\t\t{s}{s}", .{config.KEEPING_MESSAGE, results_list.items[0]}));
+                for (results_list.items[1..]) |result| {
+                    const noEOL_str: []const u8 = removeEOL(result, &globals.max_path_buffer);
+                    try stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "\n\t\t\t{s}{s}", .{config.REMOVING_MESSAGE, noEOL_str}));
+                }
+            }
+        } else {
+            for (results_list.items) |result| {
+                const noEOL_str: []const u8 = removeEOL(result, &globals.max_path_buffer);
+                try stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "\n\t\t\t{s}", .{noEOL_str}));
+            }
+        }
+        try stdout_write_flush("\n");
+    }
+}
+
+/// Prints message with a red "ERROR" on the left
+pub fn err(comptime fmt: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    if (try cleanPath(fmt, "\x1b[31m", config.ERROR_MESSAGE, args)) return;
+    if (try cleanPath2Strings(fmt, "\x1b[31m", config.ERROR_MESSAGE, args)) return;
+
+    return core(fmt, "\x1b[31m", config.ERROR_MESSAGE, args);
+}
+
+pub fn found(comptime fmt: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    if (try cleanPath(fmt, "\x1b[34m", config.FOUND_MESSAGE, args)) return;
+    if (try cleanPath2Strings(fmt, "\x1b[34m", config.FOUND_MESSAGE, args)) return;
+    return core(fmt, "\x1b[34m", config.FOUND_MESSAGE, args);
+}
+
+/// Prints message, increase items count and returns parameter value
+pub fn messageSumReturn(return_value: bool, total_items: *u64, comptime process_fn: anytype, comptime fmt: []const u8, args: anytype) !bool {
+    try process_fn(fmt , args);
+    total_items.* += 1;
+    return return_value;
+}
+
+/// Prints message with a green "OK" on the left
+pub fn ok(comptime fmt: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    if (try cleanPath2Strings(fmt, "\x1b[32m", config.OK_MESSAGE_FILE, args)) return;
+    return core(fmt, "\x1b[32m", config.OK_MESSAGE_FILE, args);
+}
+
+/// Prints message with a red "REMOVING" on the left
+pub fn removing(comptime fmt: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    if (try cleanPath(fmt, "\x1b[31m", config.REMOVING_MESSAGE, args)) return;
+    return core(fmt, "\x1b[31m", config.REMOVING_MESSAGE, args);
+}
+
+/// Prints results using singular or plural after total
+pub fn results(total_items: u64, comptime header_message: []const u8, comptime message_total: []const u8, comptime message_totals: []const u8) !void {
+    if (!config.COMPTIME_STDOUT) return;
+
+    return switch (total_items) {
+        0    => alignedOk(header_message),
+        1    => total(message_total,  .{total_items}),
+        else => total(message_totals, .{total_items}),
+    };
+}
+
+/// Prints a blue "Total" with tabs
+fn total(comptime result_type: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    try stdout_write_flush("\n\n\t\t"
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[36m")
+        ++ config.TOTAL_MESSAGE
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[0m")
+        ++ "\n\t\t\t");
+
+    return stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "{d} {s}\n", .{args[0], result_type}));
+}
+
+/// Prints message with a yellow "WARNING" on the left
+pub fn warning(comptime fmt: []const u8, args: anytype) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    if (try cleanPath(fmt,              "\x1b[33m", config.WARNING_MESSAGE, args)) return;
+    if (try cleanPath2Strings(fmt,      "\x1b[33m", config.WARNING_MESSAGE, args)) return;
+    if (try cleanPathStringInteger(fmt, "\x1b[33m", config.WARNING_MESSAGE, args)) return;
+
+    return core(fmt, "\x1b[33m", config.WARNING_MESSAGE, args);
+}
+
+/// Prints the header to stdout
+pub fn header(comptime str: []const u8) !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    return stdout_write_flush("\n\t" ++ str ++ "\n");
+}
+
+fn cleanPath(comptime fmt: []const u8, comptime ansi_color: []const u8, comptime print_message: []const u8, args: anytype) !bool {
+    if (args.len == 1 and @TypeOf(args[0]) == []const u8) {
+       // Index of the last EOL character (0 if there is none; then nothing is dropped).
+       const noEOL_str: []const u8 = removeEOL(args[0], globals.buffer);
+       try stdout_write_flush("\n\t\t");
+       try core(fmt, ansi_color, print_message, .{noEOL_str});
+       return true;
+    }
+    return false;
+}
+
+fn cleanPath2Strings(comptime fmt: []const u8, comptime ansi_color: []const u8, comptime print_message: []const u8, args: anytype) !bool {
+    if (args.len == 2 and @TypeOf(args[0]) == []const u8 and @TypeOf(args[1]) == []const u8) {
+        const noEOL_str: []const u8 = removeEOL(args[0], globals.buffer);
+        try stdout_write_flush("\n\t\t");
+        try core(fmt, ansi_color, print_message, .{noEOL_str, args[1]});
+        return true;
+    }
+    return false;
+}
+
+fn cleanPathStringInteger(comptime fmt: []const u8, comptime ansi_color: []const u8, comptime print_message: []const u8, args: anytype) !bool {
+    if (args.len == 2 and @TypeOf(args[0]) == []const u8 and (@TypeOf(args[1]) == u32 or @TypeOf(args[1]) == u64)) {
+        const noEOL_str: []const u8 = removeEOL(args[0], globals.buffer);
+        try stdout_write_flush("\n\t\t");
+        try core(fmt, ansi_color, print_message, .{noEOL_str, args[1]});
+        return true;
+    }
+    return false;
+}
+
+pub fn stopError(comptime print_message: []const u8) !void {
+    return stdout_write_flush(up_clear ++ "\r\t"
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[31m" else "")
+        ++ config.ERROR_MESSAGE
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[0m" else "")
+        ++ print_message);
+}
+
+/// Keeps a console that was opened just for this run (double-click) from closing before the output was read
+pub fn waitForEnter() !void {
+    if (!config.COMPTIME_STDOUT) return;
+    try output_mutex.lock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
+
+    try stdout_write_flush("\n\n");
+    if (!config.config_parsed.value.ENTER_TO_QUIT) return;
+
+    try stdout_write_flush(config.QUIT_MESSAGE);
+
+    var stdin = std.Io.File.stdin().reader(globals.init.io, globals.buffer);
+    _ = try stdin.interface.take(1);
+}
+
+// Prints banner before any processing to provide immediate feedback in slow operations
+pub fn banner() !void {
+    try stdout_write_flush("\n" ++ (if (config.COMPTIME_EMOJI_COLOR) "🔬\x1b[38;5;255m " else "")
+        ++ config.HEADER_START ++ config.COMPTIME_VERSION ++ config.HEADER_END
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[0m" else "") ++ "\n\n\n");
+}
+
+pub fn stopWaitError(comptime print_message: []const u8) !void {
+    try stdout_write_flush("\n");
+    try stopError(print_message);
+    return waitForEnter();
+}
+
+fn removeEOL(input: []const u8, buffer: []u8) []const u8 {
+    var i: usize = 0;
+    for (input) |c| {
+        if (c == '\n' or c == '\r') continue;
+        buffer[i] = c;
+        i += 1;
+    }
+    return buffer[0..i];
+}
+
+/// Prints help and exits
+pub fn printHelp() !void { try stdout_write_flush("\x1b[1A" ++ config.HELP ++ "\x1b[1A\x1b[1A"); }
+
+/// Do nothing: version already is on system header
+pub fn printVersion() !void {}
+
 
 /// JSON results are collected only when the feature is compiled in *and* the
 /// user asked for an output file. Because the first half is comptime-known,
 /// builds without JSON output never analyze the bodies guarded by this.
 inline fn enabled() bool {
-    return config.COMPTIME_JSON_OUTPUT and globals.config_parsed.value.OUTPUT_FILE.len != 0;
+    return config.COMPTIME_JSON_OUTPUT and config.config_parsed.value.JSON_OUTPUT.len != 0;
 }
 
 /// Records one formatted message in `file_result`.
@@ -42,13 +339,13 @@ pub fn add(file_result: *std.ArrayList(config.FileResult), message_status: confi
     const message: []const u8 = try std.fmt.allocPrint(globals.init.arena.allocator(), fmt_message, args);
     errdefer globals.init.arena.allocator().free(message);
 
-    buffer_arraylist_mutex.lock(globals.init.io) catch |err| {
+    output_mutex.lock(globals.init.io) catch |lock_err| {
         if (builtin.mode == .debug) {
-            std.debug.print("{s}:{d} => {any}\n", .{ @src().file, @src().line, err });
-            return err;
+            std.debug.print("{s}:{d} => {any}\n", .{ @src().file, @src().line, lock_err });
+            return lock_err;
         }
     };
-    defer buffer_arraylist_mutex.unlock(globals.init.io);
+    defer output_mutex.unlock(globals.init.io);
 
     try file_result.append(globals.init.arena.allocator(), .{ .status = message_status, .message = message });
 }
@@ -93,10 +390,10 @@ pub fn init() !void {
 pub fn deinit() void {
     if (!enabled()) return;
 
-    print.stdout(cursor_up_2_lines)       catch {};
-    print.header(i18n.JSON_OUTPUT_HEADER) catch {};
+    stdout(cursor_up_2_lines)       catch {};
+    header(config.JSON_OUTPUT_HEADER) catch {};
 
-    if (config.COMPTIME_JSON_OUTPUT_COMPRESSED) write(globals.config_parsed.value.OUTPUT_FILE_COMPRESSED) else write(false);
+    if (config.COMPTIME_JSON_OUTPUT_COMPRESSED) write(config.config_parsed.value.JSON_OUTPUT_COMPRESSED) else write(false);
 
     // Frees every list and leaves it empty (never `undefined`).
     inline for (comptime std.meta.fieldNames(config.Output)) |name| {
@@ -105,12 +402,12 @@ pub fn deinit() void {
 
     }
 
-    print.alignedOk(i18n.JSON_OUTPUT_HEADER) catch {};
-    print.stdout("\n\n") catch {};
+    alignedOk(config.JSON_OUTPUT_HEADER) catch {};
+    stdout("\n\n") catch {};
 }
 
 fn write(compress: bool) void {
-    const path: []const u8 = if (compress) std.fmt.bufPrint(&globals.max_path_buffer, "{s}.gz", .{globals.config_parsed.value.OUTPUT_FILE}) catch return else globals.config_parsed.value.OUTPUT_FILE;
+    const path: []const u8 = if (compress) std.fmt.bufPrint(&globals.max_path_buffer, "{s}.gz", .{config.config_parsed.value.JSON_OUTPUT}) catch return else config.config_parsed.value.JSON_OUTPUT;
 
     const file = std.Io.Dir.cwd().createFile(globals.init.io, path, .{}) catch return;
     defer file.close(globals.init.io);
@@ -141,11 +438,11 @@ fn serialize(w: *std.Io.Writer) std.Io.Writer.Error!void {
             if (comptime Field == std.ArrayList(config.FileResult)) {
                 try json.write(@field(output_results, name).items);
             } else if (comptime Field == std.ArrayList(config.DuplicateResult)) {
-                const results = @field(output_results, name);
+                const results_duplicate = @field(output_results, name);
 
                 try json.beginArray();
 
-                for (results.items) |dr| {
+                for (results_duplicate.items) |dr| {
                     try json.beginObject();
 
                     try json.objectField("file_size_bytes");
@@ -168,19 +465,19 @@ fn serialize(w: *std.Io.Writer) std.Io.Writer.Error!void {
 
 /// With an arena these frees mostly just forget the memory; they keep the code
 /// correct if the allocator is ever swapped for a real one.
-fn clean(results: *std.ArrayList(config.FileResult)) void {
-    for (results.items) |fr| { globals.init.arena.allocator().free(fr.message); }
-    results.deinit(globals.init.arena.allocator());
-    results.* = .empty;
+fn clean(results_clean: *std.ArrayList(config.FileResult)) void {
+    for (results_clean.items) |fr| { globals.init.arena.allocator().free(fr.message); }
+    results_clean.deinit(globals.init.arena.allocator());
+    results_clean.* = .empty;
 }
 
-fn cleanDuplicate(results: *std.ArrayList(config.DuplicateResult)) void {
-    for (results.items) |*dr| {
+fn cleanDuplicate(results_clean: *std.ArrayList(config.DuplicateResult)) void {
+    for (results_clean.items) |*dr| {
         for (dr.files_duplicated.items) |filepath| { globals.init.arena.allocator().free(filepath); }
         dr.files_duplicated.deinit(globals.init.arena.allocator());
     }
-    results.deinit(globals.init.arena.allocator());
-    results.* = .empty;
+    results_clean.deinit(globals.init.arena.allocator());
+    results_clean.* = .empty;
 }
 
 /// Free all strings in a list and deinitialize the list

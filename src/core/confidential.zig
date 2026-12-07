@@ -6,10 +6,8 @@ const ahocorasick   = @import("ahocorasick");
 const config        = @import("config");
 const core          = @import("core.zig");
 const globals       = @import("globals");
-const file_iterator = @import("file_iterator");
-const i18n          = @import("i18n");
+const data_iterator = @import("data_iterator");
 const output        = @import("output");
-const print         = @import("print");
 const std           = @import("std");
 
 /// Scans a directory tree for confidential files
@@ -19,7 +17,7 @@ pub fn checkConfidential(total_items: *u64) !bool {
     defer ac.deinit();
 
     // Converts each hex pattern to bytes and add to trie
-    for (globals.config_parsed.value.PATTERN_BASE64_BYTES) |encoded| {
+    for (config.config_parsed.value.PATTERN_BASE64_BYTES) |encoded| {
         // Calculate the size needed for decoding
         const decode_size: usize = try std.base64.standard.Decoder.calcSizeForSlice(encoded);
 
@@ -32,20 +30,20 @@ pub fn checkConfidential(total_items: *u64) !bool {
         try ac.add(decoded);
     }
 
-    for (globals.config_parsed.value.PATTERNS) |pattern| { try ac.add(pattern); }
+    for (config.config_parsed.value.PATTERNS) |pattern| { try ac.add(pattern); }
 
     // Set failure links
     try ac.configure();
 
-    var fi: file_iterator.FileIterator = try file_iterator.FileIterator.init(globals.init.arena.allocator());
+    var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
 
     while (try fi.next(total_items)) |entry| {
         checkConfidentialFiles(.{entry.path, total_items, &ac}) catch |err| switch (err) {
-            error.AccessDenied => return confidential_error(total_items, i18n.ERROR_ACCESS_DENIED_PATH, .{entry.path}),
-            error.FileNotFound => return confidential_error(total_items, i18n.ERROR_READING_FILE, .{entry.path}),
+            error.AccessDenied => return confidential_error(total_items, config.ERROR_ACCESS_DENIED_PATH, .{entry.path}),
+            error.FileNotFound => return confidential_error(total_items, config.ERROR_READING_FILE, .{entry.path}),
             else => {
-                globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return err;
             },
         };
@@ -64,7 +62,7 @@ fn checkConfidentialFiles(args: anytype) !void {
     var file_reader: std.Io.File.Reader = input_file.reader(globals.init.io, globals.buffer);
 
     while (true) {
-        const chunk: []u8 = file_reader.interface.take(globals.config_parsed.value.BUFFER_SIZE)
+        const chunk: []u8 = file_reader.interface.take(config.config_parsed.value.BUFFER_SIZE)
             catch |err| switch (err) {
                 error.EndOfStream => {
                     if (!args[2].containsBuffer(file_reader.interface.buffer[0..file_reader.interface.end])) return;
@@ -80,14 +78,14 @@ fn checkConfidentialFiles(args: anytype) !void {
 }
 
 fn confidential_error(total_items: *u64, comptime msg_fmt: []const u8, args: anytype) !bool {
-    try core.exitCodeFn(total_items, print.err, msg_fmt, args);
+    try core.exitCodeFn(total_items, output.err, msg_fmt, args);
     if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.confidential_files, config.Status.ERROR, msg_fmt, args);
     return false;
 }
 
 fn confidential_warning(args: anytype) !void {
-    globals.exit_warning.store(true, .monotonic);
-    try print.warning(i18n.CONFIDENTIAL_FILES_WARNING, .{args[0]});
-    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.confidential_files, config.Status.WARNING, i18n.CONFIDENTIAL_FILES_WARNING, .{args[0]});
+    if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_warning.store(true, .monotonic);
+    try output.warning(config.CONFIDENTIAL_FILES_WARNING, .{args[0]});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.confidential_files, config.Status.WARNING, config.CONFIDENTIAL_FILES_WARNING, .{args[0]});
     args[1].* += 1;
 }

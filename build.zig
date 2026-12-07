@@ -36,61 +36,38 @@ const Modules = struct {
     ahocorasick:   *Module,
     config:        *Module,
     core:          *Module,
-    data:          *Module,
-    file_iterator: *Module,
+    data_iterator: *Module,
     globals:       *Module,
-    i18n:          *Module,
     icon:          *Module,
     main:          *Module,
     output:        *Module,
-    print:         *Module,
 
     fn create(b: *std.Build, target: Resolved, optimize: Optimize) Modules {
         const ahocorasick: *Module = newModule(b, "src/ahocorasick.zig", target, optimize, &.{});
         const config:      *Module = newModule(b, "src/config.zig",      target, optimize, &.{});
 
-        const i18n: *Module = newModule(b, "src/i18n.zig", target, optimize, &.{
-            .{ .name = "config", .module = config },
-        });
-
-        const data: *Module = newModule(b, "src/data.zig", target, optimize, &.{
-            .{ .name = "config" , .module = config },
-        });
-
         const globals: *Module = newModule(b, "src/globals.zig", target, optimize, &.{
-            .{ .name = "config"      , .module = config      },
-        });
-
-        const print: *Module = newModule(b, "src/print.zig", target, optimize, &.{
-            .{ .name = "config"  , .module = config  },
-            .{ .name = "globals" , .module = globals },
-            .{ .name = "i18n"    , .module = i18n    },
-        });
-
-        const file_iterator: *Module = newModule(b, "src/file_iterator.zig", target, optimize, &.{
-            .{ .name = "ahocorasick" , .module = ahocorasick },
-            .{ .name = "config"      , .module = config      },
-            .{ .name = "globals"     , .module = globals     },
-            .{ .name = "i18n"        , .module = i18n        },
-            .{ .name = "print"       , .module = print       },
+            .{ .name = "config"      , .module = config          },
         });
 
         const output: *Module = newModule(b, "src/output.zig", target, optimize, &.{
-            .{ .name = "config"      , .module = config      },
-            .{ .name = "globals"     , .module = globals     },
-            .{ .name = "i18n"        , .module = i18n        },
-            .{ .name = "print"       , .module = print       },
+            .{ .name = "config"      , .module = config          },
+            .{ .name = "globals"     , .module = globals         },
         });
 
-        const core: *Module = newModule(b, "src/modules/core.zig", target, optimize, &.{
+        const data_iterator: *Module = newModule(b, "src/data_iterator.zig", target, optimize, &.{
+            .{ .name = "ahocorasick" , .module = ahocorasick     },
+            .{ .name = "config"      , .module = config          },
+            .{ .name = "globals"     , .module = globals         },
+            .{ .name = "output"      , .module = output          },
+        });
+
+        const core: *Module = newModule(b, "src/core/core.zig", target, optimize, &.{
             .{ .name = "ahocorasick"   , .module = ahocorasick   },
             .{ .name = "config"        , .module = config        },
-            .{ .name = "data"          , .module = data          },
             .{ .name = "globals"       , .module = globals       },
-            .{ .name = "file_iterator" , .module = file_iterator },
-            .{ .name = "i18n"          , .module = i18n          },
+            .{ .name = "data_iterator" , .module = data_iterator },
             .{ .name = "output"        , .module = output        },
-            .{ .name = "print"         , .module = print         },
         });
 
         // Required to set an icon on Windows
@@ -98,26 +75,22 @@ const Modules = struct {
         icon.addWin32ResourceFile(.{ .file = b.path("resources/properties.rc") });
 
         const main: *Module = newModule(b, "src/main.zig", target, optimize, &.{
-            .{ .name = "config"      , .module = config      },
-            .{ .name = "core"        , .module = core        },
-            .{ .name = "globals"     , .module = globals     },
-            .{ .name = "icon"        , .module = icon        },
-            .{ .name = "i18n"        , .module = i18n        },
-            .{ .name = "print"       , .module = print       },
+            .{ .name = "config"      , .module = config          },
+            .{ .name = "core"        , .module = core            },
+            .{ .name = "globals"     , .module = globals         },
+            .{ .name = "icon"        , .module = icon            },
+            .{ .name = "output"      , .module = output          },
         });
 
         return .{
             .ahocorasick   = ahocorasick,
             .config        = config,
             .core          = core,
-            .data          = data,
-            .file_iterator = file_iterator,
+            .data_iterator = data_iterator,
             .globals       = globals,
-            .i18n          = i18n,
             .icon          = icon,
             .main          = main,
             .output        = output,
-            .print         = print,
         };
     }
 };
@@ -164,8 +137,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "core"        , .module = modules.core        },
         .{ .name = "datachecker" , .module = modules.main        },
         .{ .name = "globals"     , .module = modules.globals     },
-        .{ .name = "i18n"        , .module = modules.i18n        },
-        .{ .name = "print"       , .module = modules.print       },
+        .{ .name = "output"      , .module = modules.output      },
     };
 
     const test_step: *Step = b.step("test", "Run tests");

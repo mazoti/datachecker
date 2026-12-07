@@ -4,15 +4,13 @@
 
 const config        = @import("config");
 const core          = @import("core.zig");
-const file_iterator = @import("file_iterator");
+const data_iterator = @import("data_iterator");
 const globals       = @import("globals");
-const i18n          = @import("i18n");
 const output        = @import("output");
-const print         = @import("print");
 const std           = @import("std");
 
 pub fn checkParallel(total_items: *u64) !bool {
-    const max_jobs_limit: std.Io.Limit = std.Io.Limit.limited64(globals.config_parsed.value.MAX_JOBS);
+    const max_jobs_limit: std.Io.Limit = std.Io.Limit.limited64(config.config_parsed.value.MAX_JOBS);
 
     var parallel_threaded: std.Io.Threaded = std.Io.Threaded.init(globals.init.arena.allocator(), .{.async_limit = max_jobs_limit,
         .concurrent_limit = max_jobs_limit, .environ = std.process.Environ.empty });
@@ -23,7 +21,7 @@ pub fn checkParallel(total_items: *u64) !bool {
     globals.group = std.Io.Group.init;
     defer globals.group.cancel(io);
 
-    var fi: file_iterator.FileIterator = try file_iterator.FileIterator.init(globals.init.arena.allocator());
+    var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
 
     while (try fi.next(total_items)) |entry| {
@@ -50,18 +48,18 @@ pub fn checkParallel(total_items: *u64) !bool {
 }
 
 pub fn checkSingle(total_items: *u64) !bool {
-    var fi: file_iterator.FileIterator = try file_iterator.FileIterator.init(globals.init.arena.allocator());
+    var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
 
     while (try fi.next(total_items)) |entry| {
         _ = hashSingle(entry.path, total_items) catch |err| switch (err) {
             error.ReadOnlyFileSystem => {
-                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.ERROR_READ_ONLY_FS, .{entry.path});
-                try core.exitCodeFn(total_items, print.err, i18n.ERROR_READ_ONLY_FS, .{entry.path});
+                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.ERROR_READ_ONLY_FS, .{entry.path});
+                try core.exitCodeFn(total_items, output.err, config.ERROR_READ_ONLY_FS, .{entry.path});
                 return true;
             },
             else => {
-                globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return err;
             },
         };
@@ -87,7 +85,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
 
     const hash_file: std.Io.File = std.Io.Dir.cwd().openFile(globals.init.io, hash_file_path, .{.mode = .read_write})
         catch |err| {
-            globals.exit_error.store(true, .monotonic);
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
             return core.debugPrintError(err);
         };
     defer hash_file.close(globals.init.io);
@@ -96,7 +94,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     const chunk: []u8 = file_reader.interface.take(hex_size) catch |err| blk: switch (err) {
         error.EndOfStream => break :blk "",
         else => {
-            globals.exit_error.store(true, .monotonic);
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
             return core.debugPrintError(err);
         },
     };
@@ -104,7 +102,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     // removes the .cipher_extension
     const input_file: []const u8 = hash_file_path[0..(hash_file_path.len - extension.len - 1)];
     core.hashFile(algorithm, input_file, &calc_hash) catch |err| {
-        if (err == error.FileNotFound) return messageSumMutex(print.err, total_items, 1, i18n.ERROR_READING_FILE,
+        if (err == error.FileNotFound) return messageSumMutex(output.err, total_items, 1, config.ERROR_READING_FILE,
             .{input_file});
 
         return core.debugPrintError(err);
@@ -113,45 +111,45 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     if (chunk.len == 0) {
         var file_writer: std.Io.File.Writer = hash_file.writer(globals.init.io, &globals.io_buffer);
         file_writer.interface.writeAll(&std.fmt.bytesToHex(calc_hash, .lower)) catch |err| {
-            globals.exit_error.store(true, .monotonic);
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
             return core.debugPrintError(err);
         };
         file_writer.interface.flush() catch |err| {
-            globals.exit_error.store(true, .monotonic);
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
             return core.debugPrintError(err);
         };
 
         globals.clear_cache.store(true, .monotonic);
-        if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.CHECK, i18n.INTEGRITY_FILES_CHECK, .{input_file, extension}) catch return;
-        return messageSumMutex(print.check, total_items, 1, i18n.INTEGRITY_FILES_CHECK, .{input_file, extension});
+        if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.CHECK, config.INTEGRITY_FILES_CHECK, .{input_file, extension}) catch return;
+        return messageSumMutex(output.check, total_items, 1, config.INTEGRITY_FILES_CHECK, .{input_file, extension});
     }
 
     if (chunk.len != hex_size) {
-        globals.exit_error.store(true, .monotonic);
-        if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.ERROR_READING_FILE, .{hash_file_path}) catch return;
-        return messageSumMutex(print.err, total_items, 1, i18n.ERROR_READING_FILE, .{hash_file_path});
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+        if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, config.ERROR_READING_FILE, .{hash_file_path}) catch return;
+        return messageSumMutex(output.err, total_items, 1, config.ERROR_READING_FILE, .{hash_file_path});
     }
 
     const hash_code_bytes: []u8 = std.fmt.hexToBytes(&hash_code_bytes_buffer, &hash_code) catch |err| switch (err) {
             error.InvalidCharacter => {
-                globals.exit_error.store(true, .monotonic);
-                if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path}) catch return;
-                return messageSumMutex(print.err, total_items, 1, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path}) catch return;
+                return messageSumMutex(output.err, total_items, 1, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
             },
             else => {
-                globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return core.debugPrintError(err);
             },
     };
 
     if(std.mem.eql(u8, &calc_hash, hash_code_bytes)) {
-        if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.OK, i18n.INTEGRITY_FILES_OK, .{input_file, extension}) catch return;
-        return messageSumMutex(print.ok, total_items, 1, i18n.INTEGRITY_FILES_OK, .{input_file, extension});
+        if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.OK, config.INTEGRITY_FILES_OK, .{input_file, extension}) catch return;
+        return messageSumMutex(output.ok, total_items, 1, config.INTEGRITY_FILES_OK, .{input_file, extension});
     }
 
-    globals.exit_error.store(true, .monotonic);
-    if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension}) catch return;
-    messageSumMutex(print.err, total_items, 1, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension});
+    if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+    if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR, .{input_file, extension}) catch return;
+    messageSumMutex(output.err, total_items, 1, config.INTEGRITY_FILES_ERROR, .{input_file, extension});
 }
 
 fn hashSingle(absolute_path: []const u8, total_items: *u64) !bool {
@@ -175,7 +173,7 @@ fn hashSingleCore(hash_file_path: []const u8, total_items: *u64, extension: []co
     const chunk: []u8 = file_reader.interface.take(hex_size) catch |err| blk: switch (err) {
         error.EndOfStream => break :blk "",
         else => {
-            globals.exit_error.store(true, .monotonic);
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
             return err;
         },
     };
@@ -184,13 +182,13 @@ fn hashSingleCore(hash_file_path: []const u8, total_items: *u64, extension: []co
     const input_file: []const u8 = hash_file_path[0..(hash_file_path.len - extension.len - 1)];
     core.hashFile(algorithm, input_file, &calc_hash) catch |err| {
         if (err == error.FileNotFound) {
-            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.ERROR_READING_FILE, .{input_file});
-            try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, .{input_file});
-            try print.stdout("\n");
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.ERROR_READING_FILE, .{input_file});
+            try core.exitCodeFn(total_items, output.err, config.ERROR_READING_FILE, .{input_file});
+            try output.stdout("\n");
             return true;
         }
 
-        globals.exit_error.store(true, .monotonic);
+        if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
         return err;
     };
 
@@ -201,40 +199,40 @@ fn hashSingleCore(hash_file_path: []const u8, total_items: *u64, extension: []co
 
         globals.clear_cache.store(true, .monotonic);
 
-        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.CHECK, i18n.INTEGRITY_FILES_CHECK, .{input_file, extension});
-        try print.check(i18n.INTEGRITY_FILES_CHECK, .{input_file, extension});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.CHECK, config.INTEGRITY_FILES_CHECK, .{input_file, extension});
+        try output.check(config.INTEGRITY_FILES_CHECK, .{input_file, extension});
         total_items.* += 1;
         return true;
     }
 
     if (chunk.len != hex_size) {
-        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.ERROR_READING_FILE, .{hash_file_path});
-        try core.exitCodeFn(total_items, print.err, i18n.ERROR_READING_FILE, .{hash_file_path});
-        try print.stdout("\n");
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.ERROR_READING_FILE, .{hash_file_path});
+        try core.exitCodeFn(total_items, output.err, config.ERROR_READING_FILE, .{hash_file_path});
+        try output.stdout("\n");
         return true;
     }
 
     const hash_code_bytes: []u8 = std.fmt.hexToBytes(&hash_code_bytes_buffer, &hash_code) catch |err| switch (err) {
             error.InvalidCharacter => {
-                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
-                try core.exitCodeFn(total_items, print.err, i18n.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+                try core.exitCodeFn(total_items, output.err, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
                 return true;
             },
             else => {
-                globals.exit_error.store(true, .monotonic);
+                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
                 return err;
             }
     };
 
     if(std.mem.eql(u8, &calc_hash, hash_code_bytes)) {
-        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.OK, i18n.INTEGRITY_FILES_OK, .{input_file, extension});
-        try print.ok(i18n.INTEGRITY_FILES_OK, .{input_file, extension});
+        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.OK, config.INTEGRITY_FILES_OK, .{input_file, extension});
+        try output.ok(config.INTEGRITY_FILES_OK, .{input_file, extension});
         total_items.* += 1;
         return true;
     }
 
-    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension});
-    try core.exitCodeFn(total_items, print.err, i18n.INTEGRITY_FILES_ERROR, .{input_file, extension});
+    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR, .{input_file, extension});
+    try core.exitCodeFn(total_items, output.err, config.INTEGRITY_FILES_ERROR, .{input_file, extension});
     return true;
 }
 

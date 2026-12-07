@@ -14,13 +14,10 @@ const std    = @import("std");
 pub var buffer_size:  usize = 0;
 pub var buffer_total: usize = 0;
 
-/// Default configurations parsed from JSON
-pub var config_parsed: std.json.Parsed(config.Config) = undefined;
-pub var config_file:   []const u8                     = "";
-
 /// System exit code: 0 (no problems), 1 (errors), 2 (warnings)
-pub var exit_warning: std.atomic.Value(bool) = .init(false);
-pub var exit_error:   std.atomic.Value(bool) = .init(false);
+const ExitCode = if (config.COMPTIME_SYSTEM_EXIT_CODE) std.atomic.Value(bool) else void;
+pub var exit_warning: ExitCode = if (config.COMPTIME_SYSTEM_EXIT_CODE) .init(false) else {};
+pub var exit_error:   ExitCode = if (config.COMPTIME_SYSTEM_EXIT_CODE) .init(false) else {};
 
 /// Removes all cache entries after changing any file/folder
 pub var clear_cache:  std.atomic.Value(bool) = .init(false);
@@ -53,11 +50,3 @@ pub var io_buffer: [config.COMPTIME_IO_BUFFER_SIZE]u8 = undefined;
 
 /// Buffer for storing file paths
 pub var max_path_buffer: [std.fs.max_path_bytes]u8 = undefined;
-
-/// Allowed owner GIDs; zero-sized when the feature is compiled out
-pub var ownership_GID: if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) std.AutoHashMapUnmanaged(u32, void)
-    else void = if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) .empty else {};
-
-/// Allowed owner UIDs; zero-sized when the feature is compiled out
-pub var ownership_UID: if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) std.AutoHashMapUnmanaged(u32, void)
-    else void = if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) .empty else {};

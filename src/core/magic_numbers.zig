@@ -344,10 +344,14 @@ fn makeCheckerOR(comptime signatures: []const struct{ offset: usize, bytes: []co
 }
 
 fn nullErr(err: anytype) ?[]const u8 {
-    core.debugPrintError(err);
+    globals.debugPrintError(err);
     if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
     return null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------------------------
 
 test "magic number tables agree" {
     for (MAGIC_NUMBERS.keys(), MAGIC_NUMBERS.values()) |ext, signature| {

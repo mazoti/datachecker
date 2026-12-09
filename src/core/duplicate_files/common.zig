@@ -164,12 +164,12 @@ fn sameFile(filepath1: []const u8, filepath2: []const u8) !bool {
     const file2: std.Io.File = try std.Io.Dir.cwd().openFile(globals.init.io, filepath2, .{ .mode = .read_only, .lock = .shared });
     defer file2.close(globals.init.io);
 
-    var file_reader1: std.Io.File.Reader = file1.reader(globals.init.io, globals.buffer[0..globals.buffer_size]);
-    var file_reader2: std.Io.File.Reader = file2.reader(globals.init.io, globals.buffer[globals.buffer_size..globals.buffer_total]);
+    var file_reader1: std.Io.File.Reader = file1.reader(globals.init.io, globals.buffer[0..modules.buffer_size]);
+    var file_reader2: std.Io.File.Reader = file2.reader(globals.init.io, globals.buffer[modules.buffer_size..modules.buffer_total]);
 
     // Compare files in chunks to handle large files efficiently
     while (true) {
-        const chunk1: []u8 = file_reader1.interface.take(globals.buffer_size) catch |err| blk: switch (err) {
+        const chunk1: []u8 = file_reader1.interface.take(modules.buffer_size) catch |err| blk: switch (err) {
             error.EndOfStream => break :blk file_reader1.interface.buffer[0..file_reader1.interface.end],
             else => {
                 if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
@@ -177,7 +177,7 @@ fn sameFile(filepath1: []const u8, filepath2: []const u8) !bool {
             },
         };
 
-        const chunk2: []u8 = file_reader2.interface.take(globals.buffer_size) catch |err| blk: switch (err) {
+        const chunk2: []u8 = file_reader2.interface.take(modules.buffer_size) catch |err| blk: switch (err) {
             error.EndOfStream => break :blk file_reader2.interface.buffer[0..file_reader2.interface.end],
             else => {
                 if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
@@ -192,7 +192,7 @@ fn sameFile(filepath1: []const u8, filepath2: []const u8) !bool {
         if (!std.mem.eql(u8, chunk1[0..chunk1.len], chunk2[0..chunk2.len])) return false;
 
         // Last chunk, end of stream
-        if (chunk1.len < globals.buffer_size) return true;
+        if (chunk1.len < modules.buffer_size) return true;
     }
 
     unreachable;

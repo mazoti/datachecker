@@ -18,8 +18,8 @@ pub fn checkParallel(total_items: *u64) !bool {
 
     const io: std.Io = parallel_threaded.io();
 
-    globals.group = std.Io.Group.init;
-    defer globals.group.cancel(io);
+    core.group = std.Io.Group.init;
+    defer core.group.cancel(io);
 
     var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
@@ -30,20 +30,20 @@ pub fn checkParallel(total_items: *u64) !bool {
             if (extension.len == 0) continue;
 
             if (hash_functions_map.get(extension)) |func| {
-                try globals.semaphore.wait(io);
-                globals.group.async(io, hashParallel, .{entry.path, total_items, false, func.parallel});
+                try core.semaphore.wait(io);
+                core.group.async(io, hashParallel, .{entry.path, total_items, false, func.parallel});
             }
         } else {
             if (core.getExtensionLowercase(entry.path)) |lowercase| {
                 if (hash_functions_map.get(lowercase)) |func| {
                     const entry_path: []const u8 = try globals.init.arena.allocator().dupe(u8, entry.path);
-                    try globals.semaphore.wait(io);
-                    globals.group.async(io, hashParallel, .{entry_path, total_items, true, func.parallel});
+                    try core.semaphore.wait(io);
+                    core.group.async(io, hashParallel, .{entry_path, total_items, true, func.parallel});
                 }
             }
         }
     }
-    try globals.group.await(io);
+    try core.group.await(io);
     return false;
 }
 
@@ -70,7 +70,7 @@ pub fn checkSingle(total_items: *u64) !bool {
 fn hashParallel(absolute_path: []const u8, total_items: *u64, defer_clean: bool, func: *const fn ([]const u8, *u64)
 void) void {
     defer {
-        globals.semaphore.post(globals.init.io);
+        core.semaphore.post(globals.init.io);
         if (defer_clean) globals.init.arena.allocator().free(absolute_path);
     }
     _ = func(absolute_path, total_items);
@@ -86,7 +86,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     const hash_file: std.Io.File = std.Io.Dir.cwd().openFile(globals.init.io, hash_file_path, .{.mode = .read_write})
         catch |err| {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-            return core.debugPrintError(err);
+            return globals.debugPrintError(err);
         };
     defer hash_file.close(globals.init.io);
 
@@ -95,7 +95,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
         error.EndOfStream => break :blk "",
         else => {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-            return core.debugPrintError(err);
+            return globals.debugPrintError(err);
         },
     };
 
@@ -105,18 +105,18 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
         if (err == error.FileNotFound) return messageSumMutex(output.err, total_items, 1, config.ERROR_READING_FILE,
             .{input_file});
 
-        return core.debugPrintError(err);
+        return globals.debugPrintError(err);
     };
 
     if (chunk.len == 0) {
         var file_writer: std.Io.File.Writer = hash_file.writer(globals.init.io, &globals.io_buffer);
         file_writer.interface.writeAll(&std.fmt.bytesToHex(calc_hash, .lower)) catch |err| {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-            return core.debugPrintError(err);
+            return globals.debugPrintError(err);
         };
         file_writer.interface.flush() catch |err| {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-            return core.debugPrintError(err);
+            return globals.debugPrintError(err);
         };
 
         globals.clear_cache.store(true, .monotonic);
@@ -138,7 +138,7 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
             },
             else => {
                 if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-                return core.debugPrintError(err);
+                return globals.debugPrintError(err);
             },
     };
 
@@ -305,8 +305,8 @@ fn messageSumMutex(
     comptime fmt:   []const u8,
     args:           anytype
 ) void {
-    globals.mutex.lock(globals.init.io) catch |err| { return core.debugPrintError(err); };
-    defer globals.mutex.unlock(globals.init.io);
+    core.mutex.lock(globals.init.io) catch |err| { return globals.debugPrintError(err); };
+    defer core.mutex.unlock(globals.init.io);
         total_items.* += sum_value;
-        print_function(fmt, args) catch |err| { return core.debugPrintError(err); };
+        print_function(fmt, args) catch |err| { return globals.debugPrintError(err); };
 }

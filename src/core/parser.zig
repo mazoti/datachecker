@@ -41,7 +41,7 @@ pub fn parseFiles(args: anytype) !bool {
 
 /// Prints error, set globals state and exits true
 fn parseError(args: anytype, err: anytype) !bool {
-    core.debugPrintError(err);
+    globals.debugPrintError(err);
     if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.ERROR, config.PARSE_FILES_ERROR, .{args[0]});
     try core.exitCodeFn(args[1], output.err, config.PARSE_FILES_ERROR, .{args[0]});
     if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
@@ -50,7 +50,7 @@ fn parseError(args: anytype, err: anytype) !bool {
 
 /// Prints Stream Too Long Error, set globals state and exits error
 fn parseStreamTooLongError(args: anytype, err: anytype) !bool {
-    core.debugPrintError(err);
+    globals.debugPrintError(err);
 
     if (err == error.StreamTooLong) {
         if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.ERROR, config.ERROR_STREAM_TOO_LONG, .{args[0]});
@@ -65,7 +65,7 @@ fn parseStreamTooLongError(args: anytype, err: anytype) !bool {
 /// Parses a JSON file and returns false if no errors were found
 fn parseJSON(args: anytype) !bool {
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
             return parseStreamTooLongError(args, err);
         };
     defer globals.init.arena.allocator().free(file_contents);
@@ -82,7 +82,7 @@ fn parseJSON(args: anytype) !bool {
 /// Parses a TAR file and returns false if no errors were found
 fn parseTAR(args: anytype) !bool {
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
             return parseStreamTooLongError(args, err);
         };
     defer globals.init.arena.allocator().free(file_contents);
@@ -115,7 +115,7 @@ fn parseTarRAM(args: anytype, file_contents: []const u8) !bool {
 /// Decompress a .tar.gz file and returns false if no errors were found
 fn decompressTARGZ(args: anytype) !bool {
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
             return parseStreamTooLongError(args, err);
         };
     defer globals.init.arena.allocator().free(file_contents);
@@ -128,7 +128,7 @@ fn decompressTARGZ(args: anytype) !bool {
     var decompressor: std.compress.flate.Decompress = .init(&reader, .gzip, &window);
 
     // Decompress into an allocated RAM buffer.
-    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(data);
@@ -139,7 +139,7 @@ fn decompressTARGZ(args: anytype) !bool {
 /// Decompress a GZ file and returns false if no errors were found
 fn decompressGZ(args: anytype) !bool {
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
             return parseStreamTooLongError(args, err);
         };
     defer globals.init.arena.allocator().free(file_contents);
@@ -152,7 +152,7 @@ fn decompressGZ(args: anytype) !bool {
     var decompressor: std.compress.flate.Decompress = .init(&reader, .gzip, &window);
 
     // Decompress into an allocated RAM buffer.
-    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(data);
@@ -168,13 +168,13 @@ fn decompressTARLZMA(args: anytype) !bool {
     var stream = file.reader(globals.init.io, &globals.io_buffer);
 
     // Initialize the LZMA decompressor.
-    var decompressor = std.compress.lzma.Decompress.initOptions(&stream.interface, globals.init.arena.allocator(), &.{}, .{}, globals.memory_limit) catch |err| {
+    var decompressor = std.compress.lzma.Decompress.initOptions(&stream.interface, globals.init.arena.allocator(), &.{}, .{}, core.memory_limit) catch |err| {
         return parseError(args, err);
     };
     defer decompressor.deinit();
 
     // Decompress into an allocated RAM buffer
-    const file_contents: []u8 = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const file_contents: []u8 = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(file_contents);
@@ -190,13 +190,13 @@ fn decompressLZMA(args: anytype) !bool {
     var stream = file.reader(globals.init.io, &globals.io_buffer);
 
     // Initialize the LZMA decompressor.
-    var decompressor = std.compress.lzma.Decompress.initOptions(&stream.interface, globals.init.arena.allocator(), &.{}, .{}, globals.memory_limit) catch |err| {
+    var decompressor = std.compress.lzma.Decompress.initOptions(&stream.interface, globals.init.arena.allocator(), &.{}, .{}, core.memory_limit) catch |err| {
         return parseError(args, err);
     };
     defer decompressor.deinit();
 
     // Decompress into an allocated RAM buffer
-    const file_contents: []u8 = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const file_contents: []u8 = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(file_contents);
@@ -207,7 +207,7 @@ fn decompressLZMA(args: anytype) !bool {
 /// Decompress a .tar.xz file and returns false if no errors were found
 fn decompressTARXZ(args: anytype) !bool {
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
             return parseStreamTooLongError(args, err);
         };
     defer globals.init.arena.allocator().free(file_contents);
@@ -222,7 +222,7 @@ fn decompressTARXZ(args: anytype) !bool {
     defer decompressor.deinit();
 
     // Decompress everything into a RAM buffer.
-    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(data);
@@ -233,7 +233,7 @@ fn decompressTARXZ(args: anytype) !bool {
 /// Decompress a XZ file and returns false if no errors were found
 fn decompressXZ(args: anytype) !bool {
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
             return parseStreamTooLongError(args, err);
         };
     defer globals.init.arena.allocator().free(file_contents);
@@ -248,7 +248,7 @@ fn decompressXZ(args: anytype) !bool {
     defer decompressor.deinit();
 
     // Decompress everything into a RAM buffer.
-    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const data = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(data);
@@ -270,7 +270,7 @@ fn decompressZIP(args: anytype) !bool {
     while (iterator.next()) |maybe_entry| {
         const entry = maybe_entry orelse break;
 
-        if (entry.uncompressed_size > globals.memory_limit) return parseError(args, error.EntryTooLarge);
+        if (entry.uncompressed_size > core.memory_limit) return parseError(args, error.EntryTooLarge);
 
         const size: usize = @intCast(entry.uncompressed_size);
 
@@ -332,7 +332,7 @@ fn decompressZLIB(args: anytype) !bool {
     var decompressor = std.compress.flate.Decompress.init(&stream.interface, .zlib, &decompress_buffer);
 
     // Decompress into RAM
-    const file_contents: []u8 = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(globals.memory_limit)) catch |err| {
+    const file_contents: []u8 = decompressor.reader.allocRemaining(globals.init.arena.allocator(), .limited(core.memory_limit)) catch |err| {
         return parseError(args, err);
     };
     defer globals.init.arena.allocator().free(file_contents);

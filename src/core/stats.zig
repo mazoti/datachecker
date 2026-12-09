@@ -43,9 +43,9 @@ const NONPORTABLE_BYTES: [256]bool = if (config.COMPTIME_NONPORTABLE_CHARS) blk:
 
 /// Detects files with timestamps in the future
 pub fn checkWrongDates(args: anytype) !bool {
-    if ((args[2].*.atime.?.nanoseconds > globals.now.nanoseconds) or
-        (args[2].*.ctime.nanoseconds   > globals.now.nanoseconds) or
-        (args[2].*.mtime.nanoseconds   > globals.now.nanoseconds)) {
+    if ((args[2].*.atime.?.nanoseconds > core.now.nanoseconds) or
+        (args[2].*.ctime.nanoseconds   > core.now.nanoseconds) or
+        (args[2].*.mtime.nanoseconds   > core.now.nanoseconds)) {
 
         if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_warning.store(true, .monotonic);
         if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.wrong_dates, config.Status.WARNING, config.WRONG_DATES_WARNING, .{args[0]});
@@ -240,7 +240,7 @@ pub fn largeFiles(args: anytype) !bool {
 
 /// Identifies files that haven't been accessed within the configured time threshold
 pub fn lastAccess(args: anytype) !bool {
-    const last_access: i96 = globals.now.nanoseconds - args[2].atime.?.nanoseconds;
+    const last_access: i96 = core.now.nanoseconds - args[2].atime.?.nanoseconds;
 
     if (last_access <= config.config_parsed.value.LAST_ACCESS_TIME) return false;
 
@@ -470,6 +470,90 @@ fn getOwner(path: [:0]const u8) !Owner {
         },
         else => return error.Unsupported,
     }
+}
+
+/// Removes empty directories, runs until no empty directory is found
+pub fn emptyRemoveDirectoriesAll() !void {
+    if (!config.COMPTIME_EMPTY_DIRECTORIES_REMOVE) return;
+
+    try output.header(config.EMPTY_DIRECTORIES_HEADER);
+
+    var total_items: u64 = 0;
+
+    // Handle functions that can exit early
+    if (try emptyRemoveDirectories(.{ globals.absolute_input_path, &total_items })) {
+        return output.results(total_items, config.EMPTY_DIRECTORIES_HEADER, config.DIRECTORIES_TOTAL, config.DIRECTORIES_TOTALS);
+    }
+
+    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
+        if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
+            if(data_iterator.ignore_path_patterns.contains(globals.absolute_input_path)) return;
+        }
+    }
+
+    var folder_removed: bool = true;
+
+    while (folder_removed) {
+        folder_removed = false;
+
+        var walker: std.Io.Dir.Walker = try globals.input_directory.walk(globals.init.arena.allocator());
+        defer walker.deinit(globals.init.io);
+
+        while (true) {
+            var entry_tmp: ?std.Io.Dir.Walker.Entry = null;
+            if (try data_iterator.nextEntry(&walker, &total_items, &entry_tmp)) continue;
+
+            const entry = entry_tmp orelse break;
+            if (entry.kind != .directory) continue;
+
+            const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
+
+            if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
+                if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
+                    if(data_iterator.ignore_path_patterns.contains(absolute_path)) continue;
+                }
+            }
+
+            if (try emptyRemoveDirectories(.{ absolute_path, &total_items })) folder_removed = true;
+        }
+    }
+
+    // Remove root if it is empty
+    _ = try emptyRemoveDirectories(.{ globals.absolute_input_path, &total_items });
+
+    return output.results(total_items, config.EMPTY_DIRECTORIES_HEADER, config.DIRECTORIES_TOTAL, config.DIRECTORIES_TOTALS);
+}
+
+/// Enables remove empty files
+pub fn emptyRemoveFilesAll() !void {
+    if (!config.COMPTIME_EMPTY_FILES_REMOVE) return;
+
+    try output.header(config.EMPTY_FILES_HEADER);
+
+    var total_items: u64 = 0;
+    var walker: std.Io.Dir.Walker = try globals.input_directory.walk(globals.init.arena.allocator());
+    defer walker.deinit(globals.init.io);
+
+    // No cached stats, walk the directory tree
+    while (true) {
+        var entry_tmp: ?std.Io.Dir.Walker.Entry = null;
+        if (try data_iterator.nextEntry(&walker, &total_items, &entry_tmp)) continue;
+
+        const entry = entry_tmp orelse break;
+
+        if (entry.kind != .file) continue;
+        const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
+
+        if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
+            if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
+                if(data_iterator.ignore_path_patterns.contains(absolute_path)) continue;
+            }
+        }
+
+        _ = try emptyRemoveFiles(.{ absolute_path, &total_items });
+    }
+
+    return output.results(total_items, config.EMPTY_FILES_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -27,7 +27,7 @@
 const ahocorasick = @import("ahocorasick");
 const config      = @import("config");
 const globals     = @import("globals");
-const output       = @import("output");
+const output      = @import("output");
 const std         = @import("std");
 
 pub const Filter = enum { Files, Directories, Both };

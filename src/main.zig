@@ -3,11 +3,11 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const config      = @import("config");
-const core        = @import("core");
-const globals     = @import("globals");
-const output      = @import("output");
-const std         = @import("std");
+const config  = @import("config");
+const core    = @import("core");
+const globals = @import("globals");
+const output  = @import("output");
+const std     = @import("std");
 
 /// Changes terminal codepage on Windows
 extern "kernel32" fn SetConsoleOutputCP(wCodePageID: std.os.windows.UINT) callconv(.winapi) std.os.windows.BOOL;
@@ -120,7 +120,7 @@ pub fn main(system_init: std.process.Init) !void {
 
     init(&system_init) catch |err| blk:{
         if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-        core.debugPrintError(err);
+        globals.debugPrintError(err);
         break :blk;
     };
 
@@ -168,11 +168,6 @@ fn init(system_init: *const std.process.Init) !void {
     var check_directory: []u8 = undefined;
 
     globals.init = system_init;
-
-    const total_memory: u64 = try std.process.totalSystemMemory();
-    const half_memory:  u64 = total_memory / 2;
-
-    globals.memory_limit = @intCast(@min(half_memory, std.math.maxInt(usize)));
 
     if(config.COMPTIME_STDOUT) {
         output.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
@@ -226,10 +221,6 @@ fn init(system_init: *const std.process.Init) !void {
     globals.buffer = try globals.init.arena.allocator().alloc(u8, config.config_parsed.value.BUFFER_SIZE);
     defer globals.init.arena.allocator().free(globals.buffer);
 
-    // Prevents bugs with odd sizes of buffer
-    globals.buffer_size  = config.config_parsed.value.BUFFER_SIZE / 2;
-    globals.buffer_total = globals.buffer_size * 2;
-
     // Checks input directory
     globals.input_directory = if (std.fs.path.isAbsolute(check_directory))
         std.Io.Dir.openDirAbsolute(globals.init.io, check_directory, .{ .iterate = true }) catch |err| {
@@ -247,8 +238,7 @@ fn init(system_init: *const std.process.Init) !void {
 
     // Get absolute path of input directory directory
     globals.absolute_input_path = try globals.input_directory.realPathFileAlloc(globals.init.io, ".", globals.init.arena.allocator());
-    globals.now                 = std.Io.Clock.real.now(globals.init.io);
-    globals.semaphore           = std.Io.Semaphore { .permits = config.config_parsed.value.MAX_JOBS };
+    defer globals.init.arena.allocator().free(globals.absolute_input_path);
 
     try core.init();
     defer core.deinit();

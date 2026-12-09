@@ -74,7 +74,7 @@ fn checkConfidentialFiles(args: anytype) !void {
         if (args[2].containsBuffer(chunk[0..chunk.len])) return confidential_warning(args);
     }
 
-    std.debug.panic("SHOULD NEVER PASS HERE");
+    unreachable;
 }
 
 fn confidential_error(total_items: *u64, comptime msg_fmt: []const u8, args: anytype) !bool {

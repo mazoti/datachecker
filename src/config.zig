@@ -24,47 +24,47 @@ pub const COMPTIME_SYSTEM_EXIT_CODE:                  bool = true;
 // (see `HELP`) and its result storage (see `Output`) disappear with it.
 // -----------------------------------------------------------------------------
 
-    pub const COMPTIME_COMPRESSED_FILES:                bool = true;
-    pub const COMPTIME_CONFIDENTIAL_FILES:              bool = true;
-    pub const COMPTIME_DEBUG_INFO:                      bool = true;
-    pub const COMPTIME_DIRECTORY_FILE_NAME_SIZE:        bool = true;
-    pub const COMPTIME_DUPLICATE_CHARS_FILES:           bool = true;
-    pub const COMPTIME_DUPLICATE_FILES:                 bool = true;
-    pub const COMPTIME_DUPLICATE_FILES_REMOVE:          bool = true;
-    pub const COMPTIME_DUPLICATE_FILES_PARALLEL:        bool = true;
-    pub const COMPTIME_DUPLICATE_FILES_PARALLEL_REMOVE: bool = true;
-    pub const COMPTIME_EMPTY_DIRECTORIES:               bool = true;
-    pub const COMPTIME_EMPTY_DIRECTORIES_REMOVE:        bool = true;
-    pub const COMPTIME_EMPTY_FILES:                     bool = true;
-    pub const COMPTIME_EMPTY_FILES_REMOVE:              bool = true;
-    pub const COMPTIME_END_OF_LINE:                     bool = true;
-    pub const COMPTIME_FILES_NEWER_ATIME:               bool = true;
-    pub const COMPTIME_FILES_NEWER_CTIME:               bool = true;
-    pub const COMPTIME_FILES_NEWER_MTIME:               bool = true;
-    pub const COMPTIME_FILES_OLDER_ATIME:               bool = true;
-    pub const COMPTIME_FILES_OLDER_CTIME:               bool = true;
-    pub const COMPTIME_FILES_OLDER_MTIME:               bool = true;
-    pub const COMPTIME_FULL_PATH_SIZE:                  bool = true;
-    pub const COMPTIME_INTEGRITY_FILES:                 bool = true;
-    pub const COMPTIME_INTEGRITY_FILES_PARALLEL:        bool = true;
-    pub const COMPTIME_JSON_OUTPUT:                     bool = true;
-        pub const COMPTIME_JSON_OUTPUT_COMPRESSED:      bool = true;
-    pub const COMPTIME_LARGE_FILES:                     bool = true;
-    pub const COMPTIME_LAST_ACCESS_FILES:               bool = true;
-    pub const COMPTIME_LEGACY_FILES:                    bool = true;
-    pub const COMPTIME_LINKS_SHORTCUTS:                 bool = true;
-    pub const COMPTIME_LINKS_SHORTCUTS_REMOVE:          bool = true;
-    pub const COMPTIME_MAGIC_NUMBERS:                   bool = true;
-    pub const COMPTIME_MANY_ITEMS_DIRECTORIES:          bool = true;
-    pub const COMPTIME_NO_EXTENSION:                    bool = true;
-    pub const COMPTIME_NONPORTABLE_CHARS:               bool = true;
-    pub const COMPTIME_ONE_ITEM_DIRECTORIES:            bool = true;
-    pub const COMPTIME_OWNERSHIPS_PERMISSIONS:          bool = true;
-    pub const COMPTIME_PARSE_FILES:                     bool = true;
-    pub const COMPTIME_TEMPORARY_FILES:                 bool = true;
-    pub const COMPTIME_TEMPORARY_FILES_REMOVE:          bool = true;
-    pub const COMPTIME_UTF8_ENCODING:                   bool = true;
-    pub const COMPTIME_WRONG_DATES:                     bool = true;
+pub const COMPTIME_COMPRESSED_FILES:                bool = true;
+pub const COMPTIME_CONFIDENTIAL_FILES:              bool = true;
+pub const COMPTIME_DEBUG_INFO:                      bool = true;
+pub const COMPTIME_DIRECTORY_FILE_NAME_SIZE:        bool = true;
+pub const COMPTIME_DUPLICATE_CHARS_FILES:           bool = true;
+pub const COMPTIME_DUPLICATE_FILES:                 bool = true;
+pub const COMPTIME_DUPLICATE_FILES_REMOVE:          bool = true;
+pub const COMPTIME_DUPLICATE_FILES_PARALLEL:        bool = true;
+pub const COMPTIME_DUPLICATE_FILES_PARALLEL_REMOVE: bool = true;
+pub const COMPTIME_EMPTY_DIRECTORIES:               bool = true;
+pub const COMPTIME_EMPTY_DIRECTORIES_REMOVE:        bool = true;
+pub const COMPTIME_EMPTY_FILES:                     bool = true;
+pub const COMPTIME_EMPTY_FILES_REMOVE:              bool = true;
+pub const COMPTIME_END_OF_LINE:                     bool = true;
+pub const COMPTIME_FILES_NEWER_ATIME:               bool = true;
+pub const COMPTIME_FILES_NEWER_CTIME:               bool = true;
+pub const COMPTIME_FILES_NEWER_MTIME:               bool = true;
+pub const COMPTIME_FILES_OLDER_ATIME:               bool = true;
+pub const COMPTIME_FILES_OLDER_CTIME:               bool = true;
+pub const COMPTIME_FILES_OLDER_MTIME:               bool = true;
+pub const COMPTIME_FULL_PATH_SIZE:                  bool = true;
+pub const COMPTIME_INTEGRITY_FILES:                 bool = true;
+pub const COMPTIME_INTEGRITY_FILES_PARALLEL:        bool = true;
+pub const COMPTIME_JSON_OUTPUT:                     bool = true;
+    pub const COMPTIME_JSON_OUTPUT_COMPRESSED:      bool = true;
+pub const COMPTIME_LARGE_FILES:                     bool = true;
+pub const COMPTIME_LAST_ACCESS_FILES:               bool = true;
+pub const COMPTIME_LEGACY_FILES:                    bool = true;
+pub const COMPTIME_LINKS_SHORTCUTS:                 bool = true;
+pub const COMPTIME_LINKS_SHORTCUTS_REMOVE:          bool = true;
+pub const COMPTIME_MAGIC_NUMBERS:                   bool = true;
+pub const COMPTIME_MANY_ITEMS_DIRECTORIES:          bool = true;
+pub const COMPTIME_NO_EXTENSION:                    bool = true;
+pub const COMPTIME_NONPORTABLE_CHARS:               bool = true;
+pub const COMPTIME_ONE_ITEM_DIRECTORIES:            bool = true;
+pub const COMPTIME_OWNERSHIPS_PERMISSIONS:          bool = true;
+pub const COMPTIME_PARSE_FILES:                     bool = true;
+pub const COMPTIME_TEMPORARY_FILES:                 bool = true;
+pub const COMPTIME_TEMPORARY_FILES_REMOVE:          bool = true;
+pub const COMPTIME_UTF8_ENCODING:                   bool = true;
+pub const COMPTIME_WRONG_DATES:                     bool = true;
 
 pub const DEFAULT_JSON_CONFIG: []const u8 =
     \\{
@@ -76,8 +76,7 @@ pub const DEFAULT_JSON_CONFIG: []const u8 =
 else "") ++ (if (COMPTIME_JSON_OUTPUT_COMPRESSED)
     \\,       "JSON_OUTPUT_COMPRESSED":      false
     \\
-else "")
-++
+else "") ++
     \\,   "BUFFER_SIZE":                     65536
     \\,   "ENABLE_CACHE":                    true
     \\,   "ENTER_TO_QUIT":                   false
@@ -215,11 +214,11 @@ else "") ++ (if (COMPTIME_FULL_PATH_SIZE)
     \\,   "FULL_PATH_SIZE":                  true
     \\,       "MAX_FULL_PATH_SIZE":          1024
     \\
-else "") ++
+else "") ++ (if (COMPTIME_IGNORE_PATH_PATTERNS)
     \\,   "IGNORE_PATH_PATTERNS":            true
     \\,       "IGNORE_PATTERNS":             [".git", ".zig-cache", ".gitignore", "zig-out", ".svn", ".hg", "__pycache__", "node_modules", "config.json" ]
     \\
-++ (if (COMPTIME_INTEGRITY_FILES)
+else "") ++ (if (COMPTIME_INTEGRITY_FILES)
     \\,   "INTEGRITY_FILES":                 true
     \\
 else "") ++ (if (COMPTIME_INTEGRITY_FILES_PARALLEL)
@@ -331,9 +330,7 @@ const ConfigAll = struct {
 
 /// Checks whether a field name belongs to a group.
 fn isOneOf(comptime name: []const u8, comptime names: []const []const u8) bool {
-    inline for (names) |candidate| {
-        if (std.mem.eql(u8, name, candidate)) return true;
-    }
+    inline for (names) |candidate| { if (std.mem.eql(u8, name, candidate)) return true; }
     return false;
 }
 
@@ -356,6 +353,7 @@ fn configFieldEnabled(comptime name: []const u8) bool {
     if (isOneOf(name, &.{ "FILES_OLDER_CTIME" }))                                      return COMPTIME_FILES_OLDER_CTIME;
     if (isOneOf(name, &.{ "FILES_OLDER_MTIME" }))                                      return COMPTIME_FILES_OLDER_MTIME;
     if (isOneOf(name, &.{ "FULL_PATH_SIZE", "MAX_FULL_PATH_SIZE" }))                   return COMPTIME_FULL_PATH_SIZE;
+    if (isOneOf(name, &.{ "IGNORE_PATH_PATTERNS", "IGNORE_PATTERNS" }))                return COMPTIME_IGNORE_PATH_PATTERNS;
     if (isOneOf(name, &.{ "INTEGRITY_FILES" }))                                        return COMPTIME_INTEGRITY_FILES;
     if (isOneOf(name, &.{ "INTEGRITY_FILES_PARALLEL" }))                               return COMPTIME_INTEGRITY_FILES_PARALLEL;
     if (isOneOf(name, &.{ "JSON_OUTPUT" }))                                            return COMPTIME_JSON_OUTPUT;
@@ -757,6 +755,7 @@ comptime {
     if (COMPTIME_DUPLICATE_FILES_REMOVE and !COMPTIME_DUPLICATE_FILES)                   @compileError("COMPTIME_DUPLICATE_FILES_REMOVE requires COMPTIME_DUPLICATE_FILES to be true");
     if (COMPTIME_DUPLICATE_FILES_PARALLEL_REMOVE and !COMPTIME_DUPLICATE_FILES_PARALLEL) @compileError("COMPTIME_DUPLICATE_FILES_PARALLEL_REMOVE requires COMPTIME_DUPLICATE_FILES_PARALLEL to be true");
     if (COMPTIME_LINKS_SHORTCUTS != COMPTIME_LINKS_SHORTCUTS_REMOVE)                     @compileError("COMPTIME_LINKS_SHORTCUTS must be equal to COMPTIME_LINKS_SHORTCUTS_REMOVE");
+    if (!COMPTIME_STDOUT and !COMPTIME_SYSTEM_EXIT_CODE and !COMPTIME_JSON_OUTPUT)       @compileError("NO OUTPUT: at least one of COMPTIME_STDOUT/COMPTIME_SYSTEM_EXIT_CODE/COMPTIME_JSON_OUTPUT must be true");
 }
 
 // ---------------------------------------------------------------------------------------------

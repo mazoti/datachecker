@@ -28,179 +28,53 @@ const START_END = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORA
 
 /// Map of file extensions to descriptions for temporary and cache files
 /// Covers a wide range of temporary files from various applications and systems
-const TEMPORARY_EXTENSIONS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) std.StaticStringMap([]const u8).initComptime(.{
-    // System metadata and cache
-    .{ "._.ds_store"          , "MacOS directory metadata"             },
-    .{ ".~tmp"                , ""                                     },
-    .{ ".$$$"                 , ""                                     },
-    .{ ".$$tmp"               , ""                                     },
-    .{ ".autosave"            , "Auto-saved documents"                 },
-    .{ ".cache"               , "Cached data files"                    },
-    .{ ".chk"                 , "Disk check fragments"                 },
-    .{ ".dmp"                 , "Memory dump files"                    },
-    .{ ".ds_store"            , "MacOS directory metadata"             },
-    .{ ".ffs_tmp"             , "FreeFileSync"                         },
-    .{ ".fseventsd"           , "MacOS file system events"             },
-    .{ ".ftg"                 , "Help full-text search"                },
-    .{ ".gid"                 , "Help index"                           },
-    .{ ".gvfs"                , "GNOME Virtual File System"            },
-    .{ ".iceauthority"        , "X11 ICE authentication"               },
-    .{ ".localized"           , "MacOS folder localization"            },
-    .{ ".mdmp"                , "Crash dumps"                          },
-    .{ ".ncb"                 , "Visual C++ IntelliSense"              },
-    .{ ".old"                 , "Old versions of files"                },
-    .{ ".orig"                , "Merge conflict originals"             },
-    .{ ".peak"                , "Audio waveform cache"                 },
-    .{ ".pf"                  , "Windows prefetch files"               },
-    .{ ".pid"                 , "Process ID files"                     },
-    .{ ".recently-used"       , "GTK recent files list"                },
-    .{ ".recovery"            , "Firefox"                              },
-    .{ ".rej"                 , "Patch reject files"                   },
-    .{ ".sample"              , "GitHub example"                       },
-    .{ ".scc"                 , "Scene cache"                          },
-    .{ ".spotlight-v100"      , "MacOS Spotlight index"                },
-    .{ ".suo"                 , "Visual Studio user options"           },
-    .{ ".swap"                , ""                                     },
-    .{ ".swo"                 , "Vim editor swap files"                },
-    .{ ".swp"                 , ""                                     },
-    .{ ".t"                   , ""                                     },
-    .{ ".t$m"                 , ""                                     },
-    .{ ".temp"                , ""                                     },
-    .{ ".temporary"           , ""                                     },
-    .{ ".temporaryitems"      , ""                                     },
-    .{ ".tmp"                 , ""                                     },
-    .{ ".tpm"                 , ""                                     },
-    .{ ".trashes"             , "MacOS trash metadata"                 },
-    .{ ".user"                , "User-specific settings"               },
-    .{ ".vmsn"                , "VMware snapshot"                      },
-    .{ ".vmss"                , "VMware suspend state"                 },
-    .{ ".xauthority"          , "X11 authentication"                   },
-    .{ ".xsession-errors"     , "X session error log"                  },
-
-    // Downloads
-    .{ ".!ut"                 , "uTorrent incomplete"                  },
-    .{ ".crdownload"          , "Chrome partial download"              },
-    .{ ".download"            , "Safari download"                      },
-    .{ ".downloading"         , "Download in progress"                 },
-    .{ ".filepart"            , "Partial download file"                },
-    .{ ".opdownload"          , "Opera partial download"               },
-    .{ ".part"                , "Firefox partial download"             },
-    .{ ".partial"             , "Incomplete download"                  },
-
-    // Logs
-    .{ ".blf"                 , "Windows registry transaction logs"    },
-    .{ ".etl"                 , "Windows event trace logs"             },
-    .{ ".jsonl"               , "JSON log"                             },
-    .{ ".ldf"                 , "SQL Server log"                       },
-    .{ ".log"                 , "Log files"                            },
-    .{ ".plg"                 , "Visual Studio build log"              },
-    .{ ".regtrans-ms"         , "Windows registry transaction logs"    },
-    .{ ".tlog"                , "Build log files"                      },
-
-    // Development files
-    .{ ".a"                   , "Static library"                       },
-    .{ ".aps"                 , "Visual Studio resource cache"         },
-    .{ ".cmi"                 , "OCaml compiled interface"             },
-    .{ ".cmo"                 , "OCaml compiled object"                },
-    .{ ".cover"               , "Extension for annotated source files" },
-    .{ ".coverage"            , "coverage.py raw data"                 },
-    .{ ".db-journal"          , "SQLite rollback journal"              },
-    .{ ".dylib"               , "Dynamic library"                      },
-    .{ ".egg"                 , "Python package created by setuptools" },
-    .{ ".elc"                 , "Emacs Lisp compiled"                  },
-    .{ ".exp"                 , "Export file"                          },
-    .{ ".fasl"                , "Lisp compiled file"                   },
-    .{ ".gch"                 , "GCC precompiled headers"              },
-    .{ ".hi"                  , "Haskell interface"                    },
-    .{ ".idb"                 , "Intermediate database files"          },
-    .{ ".ilk"                 , "Incremental link files"               },
-    .{ ".lastbuildstate"      , "MSBuild state tracking"               },
-    .{ ".lib"                 , "Static library (Windows)"             },
-    .{ ".map"                 , "Linker map files"                     },
-    .{ ".mdf-journal"         , "SQLite journal"                       },
-    .{ ".o"                   , "Object file (ELF/Mach-O)"             },
-    .{ ".obj"                 , "Object file (COFF/PE)"                },
-    .{ ".opt"                 , "Visual Studio workspace options"      },
-    .{ ".pdb"                 , "Program database files"               },
-    .{ ".pyc"                 , "Python compiled"                      },
-    .{ ".pyd"                 , "Python dynamic module"                },
-    .{ ".pyo"                 , "Python optimized"                     },
-    .{ ".rbc"                 , "Ruby bytecode"                        },
-    .{ ".res"                 , "Compiled resources"                   },
-    .{ ".sassc"               , "Sass cache"                           },
-    .{ ".scratch"             , "Scratch programming temporary"        },
-    .{ ".sqlite-shm"          , "Browser databases"                    },
-    .{ ".sqlite-wal"          , "Browser databases"                    },
-    .{ ".unsuccessfulbuild"   , ""                                     },
-
-    // Thumbnails files
-    .{ ".thumbnails"          , "Thumbnail cache directory"            },
-    .{ ".thumbs"              , "Thumbnail cache"                      },
-
-    // Backup files
-    .{ ".bak"                 , "Backup files"                         },
-
-    // Lock files
-    .{ ".lck"                 , "VMware lock files"                    },
-    .{ ".lock"                , ""                                     },
-    .{ ".lok"                 , ""                                     },
-}) else void;
+const TEMPORARY_EXTENSIONS_LIST = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE)
+    \\ ._.ds_store .~tmp .$$$ .$$tmp .autosave .cache .chk .dmp .ds_store .ffs_tmp .fseventsd .ftg .gid .gvfs
+    \\ .iceauthority .localized .mdmp .ncb .old .orig .peak .pf .pid .recently-used .recovery .rej .sample .scc
+    \\ .spotlight-v100 .suo .swap .swo .swp .t .t$m .temp .temporary .temporaryitems .tmp .tpm .trashes .user
+    \\ .vmsn .vmss .xauthority .xsession-errors .!ut .crdownload .download .downloading .filepart .opdownload
+    \\ .part .partial .blf .etl .jsonl .ldf .log .plg .regtrans-ms .tlog .a .aps .cmi .cmo .cover .coverage
+    \\ .db-journal .dylib .egg .elc .exp .fasl .gch .hi .idb .ilk .lastbuildstate .lib .map .mdf-journal .o
+    \\ .obj .opt .pdb .pyc .pyd .pyo .rbc .res .sassc .scratch .sqlite-shm .sqlite-wal .unsuccessfulbuild
+    \\ .thumbnails .thumbs .bak .lck .lock .lok
+else void;
 
 /// Array of substrings that indicate temporary files when found anywhere in the path
 /// These patterns identify version control, build artifacts, and system temporary locations
 /// Directory patterns are listed with both path separators
-const CONTAINS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) [_][]const u8 {
-    "\\$Recycle.Bin\\",                            // Windows recycle bin
-    "\\$RECYCLE.BIN\\",                            // Windows recycle bin, upper-case variant
-    "\\AppData\\Local\\Temp",
-    "\\Windows\\Temp",
-    "\\AppData\\Local\\Microsoft\\Windows\\INetCache\\IE",
-    "\\AppData\\Local\\Microsoft\\Windows\\INetCache\\Content.IE5",
-    ".~lock.",                                     // LibreOffice/OpenOffice lock files prevent concurrent editing
-    ".git/objects/tmp_",                           // Git creates tmp_* during object creation (Unix)
-    ".git\\objects\\tmp_",                         // Git creates tmp_* during object creation (Windows)
-    ".hg/store/journal",                           // Mercurial transaction journal (Unix)
-    ".hg\\store\\journal",                         // Mercurial transaction journal (Windows)
-    ".svn/tmp/",                                   // Subversion working copy temp area (Unix)
-    ".svn\\tmp\\",                                 // Subversion working copy temp area (Windows)
-    ".torrent.",                                   // Torrent metadata/partial files
-    "/tmp/",                                       // Standard Unix temp directory
-    "\\tmp\\",                                     // Windows temp directory
-    "/node_modules/",                              // npm dependencies - massive directory, often excluded (Unix)
-    "\\node_modules\\",                            // npm dependencies
-    "__pycache__",                                 // Python bytecode cache (either separator)
-    "/logs/",                                      // Logs directory
-    "\\logs\\",                                    // Logs directory
-    "/.pyre/",                                     // Pyre's working data
-    "\\.pyre\\",                                   // Pyre's working data
-    "/.mypy_cache/",                               // mypy's cache results
-    "\\.mypy_cache\\",                             // mypy's cache results
-    "/.pytest_cache/",                             // Python testing framework cache folder
-    "\\.pytest_cache\\",                           // Python testing framework cache folder
-    "/.hypothesis/",                               // Hypothesis testing library folder
-    "\\.hypothesis\\",                             // Hypothesis testing library folder
-    "/.nox/",                                      // Nox automating tests folder
-    "\\.nox\\",                                    // Nox automating tests folder
-    "/.tox/",                                      // Tox automating tests folder
-    "\\.tox\\",                                    // Tox automating tests folder
-    "/htmlcov/",                                   // coverage.py's HTML report
-    "\\htmlcov\\",                                 // coverage.py's HTML report
-    "/build/",
-    "\\build\\",
-    "/dist/",
-    "\\dist\\",
-    "/eggs/",
-    "\\eggs\\",
-    "/.eggs/",
-    "\\.eggs\\",
-    "/develop-eggs/",
-    "\\develop-eggs\\",
-    ".egg-info/",
-    ".egg-info\\",
-    "/.ipynb_checkpoints/",
-    "\\.ipynb_checkpoints\\",
-    ".coverage.",
+const CONTAINS_LIST = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE)
+    \\ \$Recycle.Bin\ \$RECYCLE.BIN\ \AppData\Local\Temp \Windows\Temp \AppData\Local\Microsoft\Windows\INetCache\IE
+    \\ \AppData\Local\Microsoft\Windows\INetCache\Content.IE5 .~lock. .git/objects/tmp_ .git\\objects\\tmp_ .hg/store/journal
+    \\ .hg\store\journal .svn/tmp/ .svn\tmp\ .torrent. /tmp/ \tmp\ /node_modules/ \node_modules\ __pycache__ /logs/ \logs\ /.pyre/
+    \\ \.pyre\ /.mypy_cache/ \.mypy_cache\ /.pytest_cache/ \.pytest_cache\ /.hypothesis/ \.hypothesis\ /.nox/ \.nox\ /.tox/ \.tox\ /htmlcov/
+    \\ \htmlcov\ /build/ \build\ /dist/ \dist\ /eggs/ \eggs\ /.eggs/ \.eggs\ /develop-eggs/ \develop-eggs\ .egg-info/ .egg-info\ /.ipynb_checkpoints/
+    \\ \.ipynb_checkpoints\ .coverage.
+else void;
+
+const TEMPORARY_EXTENSIONS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) blk: {
+    @setEvalBranchQuota(30_000);
+    var it = std.mem.tokenizeAny(u8, TEMPORARY_EXTENSIONS_LIST, " \n");
+    var n: usize = 0;
+    while (it.next()) |_| n += 1;
+
+    var kvs: [n]struct { []const u8 } = undefined;
+    it.reset();
+    for (&kvs) |*kv| kv.* = .{it.next().?};
+    break :blk std.StaticStringMap(void).initComptime(kvs);
 } else void;
+
+const CONTAINS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) blk: {
+    @setEvalBranchQuota(10_000);
+    var it = std.mem.tokenizeAny(u8, CONTAINS_LIST, " \n");
+    var n: usize = 0;
+    while (it.next()) |_| n += 1;
+
+    var patterns: [n][]const u8 = undefined;
+    it.reset();
+
+    for (&patterns) |*pattern| { pattern.* = it.next().?; }
+    break :blk patterns;
+} else [_][]const u8{};
 
 /// Map of exact filenames to their descriptions for system-generated temporary files
 const FULL_NAME = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) std.StaticStringMap([]const u8).initComptime(.{
@@ -380,7 +254,7 @@ fn warnRemoveFile(args: anytype, remove_file: bool) !void {
 pub fn debugInfo(args: anytype) !bool {
     var input_file: std.Io.File = std.Io.Dir.cwd().openFile(globals.init.io, args[0],
         .{.mode = .read_only, .lock = .shared}) catch |err| {
-            core.debugPrintError(err);
+            globals.debugPrintError(err);
             return debug_error(args);
         };
     defer input_file.close(globals.init.io);
@@ -388,7 +262,7 @@ pub fn debugInfo(args: anytype) !bool {
     var file_reader: std.Io.File.Reader = input_file.reader(globals.init.io, globals.buffer[0..4]);
 
     const chunk_tmp: ?[]const u8 = core.readExactChunk(&file_reader, 4, args[0], args[1]) catch |err| {
-        core.debugPrintError(err);
+        globals.debugPrintError(err);
         return debug_error(args);
     };
 
@@ -410,7 +284,7 @@ pub fn debugInfo(args: anytype) !bool {
 
         try file_reader.seekTo(0);
 
-        const file_contents = try file_reader.interface.allocRemaining(globals.init.arena.allocator(), std.Io.Limit.limited64(globals.memory_limit));
+        const file_contents = try file_reader.interface.allocRemaining(globals.init.arena.allocator(), std.Io.Limit.limited64(core.memory_limit));
         defer globals.init.arena.allocator().free(file_contents);
 
         var coff = try std.coff.Coff.init(file_contents, false);

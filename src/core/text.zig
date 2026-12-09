@@ -1,7 +1,11 @@
+//! Text-file checks.
 //!
+//! * `endOfLine`    warns about text files that contain a line terminator other than
+//!                  `config.config_parsed.value.EOL_CHARS`.
+//! * `utf8Encoding` warns about text files that are not valid UTF-8.
 //!
-//!
-//!
+//! Both stream the file through a fixed buffer: no allocation, no file-size limit, and the
+//! scan stops at the first offending byte.
 
 const ahocorasick   = @import("ahocorasick");
 const config        = @import("config");
@@ -18,153 +22,30 @@ const LINE_TERMINATORS = if (config.COMPTIME_END_OF_LINE) [_][]const u8{
     "\r",    // CR: classic Mac OS, Commodore, TRS-80, ZX Spectrum, OS-9
 } else void;
 
-/// Text files extensions
-const TEXT_EXTENSIONS = if (config.COMPTIME_END_OF_LINE or config.COMPTIME_UTF8_ENCODING) std.StaticStringMap([]const u8).initComptime(.{
-    .{ ".adoc"          , "" },
-    .{ ".asm"           , "" },
-    .{ ".ass"           , "" },
-    .{ ".atom"          , "" },
-    .{ ".awk"           , "" },
-    .{ ".bas"           , "" },
-    .{ ".bash"          , "" },
-    .{ ".bat"           , "" },
-    .{ ".c"             , "" },
-    .{ ".cc"            , "" },
-    .{ ".cfg"           , "" },
-    .{ ".cjs"           , "" },
-    .{ ".clj"           , "" },
-    .{ ".cmake"         , "" },
-    .{ ".cmd"           , "" },
-    .{ ".cob"           , "" },
-    .{ ".conf"          , "" },
-    .{ ".config"        , "" },
-    .{ ".cpp"           , "" },
-    .{ ".cs"            , "" },
-    .{ ".csproj"        , "" },
-    .{ ".css"           , "" },
-    .{ ".csv"           , "" },
-    .{ ".cxx"           , "" },
-    .{ ".dart"          , "" },
-    .{ ".diff"          , "" },
-    .{ ".dockerignore"  , "" },
-    .{ ".editorconfig"  , "" },
-    .{ ".el"            , "" },
-    .{ ".env"           , "" },
-    .{ ".erl"           , "" },
-    .{ ".ex"            , "" },
-    .{ ".exs"           , "" },
-    .{ ".f90"           , "" },
-    .{ ".fish"          , "" },
-    .{ ".fs"            , "" },
-    .{ ".gcode"         , "" },
-    .{ ".geojson"       , "" },
-    .{ ".gitattributes" , "" },
-    .{ ".gitignore"     , "" },
-    .{ ".go"            , "" },
-    .{ ".gpx"           , "" },
-    .{ ".gql"           , "" },
-    .{ ".gradle"        , "" },
-    .{ ".graphql"       , "" },
-    .{ ".groovy"        , "" },
-    .{ ".h"             , "" },
-    .{ ".hpp"           , "" },
-    .{ ".hs"            , "" },
-    .{ ".htm"           , "" },
-    .{ ".html"          , "" },
-    .{ ".ics"           , "" },
-    .{ ".ini"           , "" },
-    .{ ".java"          , "" },
-    .{ ".jl"            , "" },
-    .{ ".js"            , "" },
-    .{ ".json"          , "" },
-    .{ ".jsonl"         , "" },
-    .{ ".jsx"           , "" },
-    .{ ".kml"           , "" },
-    .{ ".kt"            , "" },
-    .{ ".kts"           , "" },
-    .{ ".ldif"          , "" },
-    .{ ".less"          , "" },
-    .{ ".lisp"          , "" },
-    .{ ".lock"          , "" },
-    .{ ".log"           , "" },
-    .{ ".lrc"           , "" },
-    .{ ".lua"           , "" },
-    .{ ".m"             , "" },
-    .{ ".map"           , "" },
-    .{ ".markdown"      , "" },
-    .{ ".md"            , "" },
-    .{ ".mjs"           , "" },
-    .{ ".mk"            , "" },
-    .{ ".ml"            , "" },
-    .{ ".mm"            , "" },
-    .{ ".ndjson"        , "" },
-    .{ ".nfo"           , "" },
-    .{ ".nim"           , "" },
-    .{ ".opml"          , "" },
-    .{ ".org"           , "" },
-    .{ ".pas"           , "" },
-    .{ ".patch"         , "" },
-    .{ ".php"           , "" },
-    .{ ".pl"            , "" },
-    .{ ".plist"         , "" },
-    .{ ".pm"            , "" },
-    .{ ".po"            , "" },
-    .{ ".pot"           , "" },
-    .{ ".properties"    , "" },
-    .{ ".proto"         , "" },
-    .{ ".ps"            , "" },
-    .{ ".ps1"           , "" },
-    .{ ".psm1"          , "" },
-    .{ ".py"            , "" },
-    .{ ".pyw"           , "" },
-    .{ ".r"             , "" },
-    .{ ".rb"            , "" },
-    .{ ".reg"           , "" },
-    .{ ".resx"          , "" },
-    .{ ".rs"            , "" },
-    .{ ".rss"           , "" },
-    .{ ".rst"           , "" },
-    .{ ".rtf"           , "" },
-    .{ ".s"             , "" },
-    .{ ".sass"          , "" },
-    .{ ".scala"         , "" },
-    .{ ".scm"           , "" },
-    .{ ".scss"          , "" },
-    .{ ".sh"            , "" },
-    .{ ".sln"           , "" },
-    .{ ".sql"           , "" },
-    .{ ".srt"           , "" },
-    .{ ".ssa"           , "" },
-    .{ ".strings"       , "" },
-    .{ ".sub"           , "" },
-    .{ ".svelte"        , "" },
-    .{ ".svg"           , "" },
-    .{ ".swift"         , "" },
-    .{ ".tcl"           , "" },
-    .{ ".tex"           , "" },
-    .{ ".text"          , "" },
-    .{ ".toml"          , "" },
-    .{ ".tsv"           , "" },
-    .{ ".tsx"           , "" },
-    .{ ".tx"            , "" },
-    .{ ".txt"           , "" },
-    .{ ".vb"            , "" },
-    .{ ".vbs"           , "" },
-    .{ ".vcf"           , "" },
-    .{ ".vcxproj"       , "" },
-    .{ ".vtt"           , "" },
-    .{ ".vue"           , "" },
-    .{ ".wsdl"          , "" },
-    .{ ".xhtml"         , "" },
-    .{ ".xml"           , "" },
-    .{ ".xsd"           , "" },
-    .{ ".xsl"           , "" },
-    .{ ".xslt"          , "" },
-    .{ ".yaml"          , "" },
-    .{ ".yml"           , "" },
-    .{ ".zig"           , "" },
-    .{ ".zsh"           , "" },
-}) else void;
+/// Extensions (lowercase, with the dot, space separated) of the files treated as text.
+const TEXT_EXTENSION_LIST = if (config.COMPTIME_END_OF_LINE or config.COMPTIME_UTF8_ENCODING)
+    \\.adoc .asm .ass .atom .awk .bas .bash .bat .c .cc .cfg .cjs .clj .cmake .cmd .cob .conf
+    \\.config .cpp .cs .csproj .css .csv .cxx .dart .diff .dockerignore .editorconfig .el .env
+    \\.erl .ex .exs .f90 .fish .fs .gcode .geojson .gitattributes .gitignore .go .gpx .gql .gradle
+    \\.graphql .groovy .h .hpp .hs .htm .html .ics .ini .java .jl .js .json .jsonl .jsx .kml .kt
+    \\.kts .ldif .less .lisp .lock .log .lrc .lua .m .map .markdown .md .mjs .mk .ml .mm .ndjson
+    \\.nfo .nim .opml .org .pas .patch .php .pl .plist .pm .po .pot .properties .proto .ps .ps1
+    \\.psm1 .py .pyw .r .rb .reg .resx .rs .rss .rst .rtf .s .sass .scala .scm .scss .sh .sln .sql
+    \\.srt .ssa .strings .sub .svelte .svg .swift .tcl .tex .text .toml .tsv .tsx .tx .txt .vb
+    \\.vbs .vcf .vcxproj .vtt .vue .wsdl .xhtml .xml .xsd .xsl .xslt .yaml .yml .zig .zsh
+else void;
+
+const TEXT_EXTENSIONS = if (config.COMPTIME_END_OF_LINE or config.COMPTIME_UTF8_ENCODING) blk: {
+    @setEvalBranchQuota(20_000);
+    var it = std.mem.tokenizeAny(u8, TEXT_EXTENSION_LIST, " \n");
+    var n: usize = 0;
+    while (it.next()) |_| n += 1;
+
+    var kvs: [n]struct { []const u8 } = undefined;
+    it.reset();
+    for (&kvs) |*kv| kv.* = .{it.next().?};
+    break :blk std.StaticStringMap(void).initComptime(kvs);
+} else void;
 
 ///
 pub fn endOfLine(total_items: *u64) !bool {
@@ -254,8 +135,8 @@ pub fn utf8Encoding(args: anytype) !bool {
     if (!TEXT_EXTENSIONS.has(lowercase_extension)) return false;
 
     const file_contents: []u8 = std.Io.Dir.cwd().readFileAlloc(globals.init.io, args[0], globals.init.arena.allocator(),
-        std.Io.Limit.limited64(globals.memory_limit)) catch |err| {
-                core.debugPrintError(err);
+        std.Io.Limit.limited64(core.memory_limit)) catch |err| {
+                globals.debugPrintError(err);
 
                 if (err == error.StreamTooLong) {
                     if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.utf8_encoding, config.Status.ERROR, config.ERROR_STREAM_TOO_LONG, .{args[0]});

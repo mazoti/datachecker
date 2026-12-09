@@ -12,13 +12,82 @@ const std           = @import("std");
 
 const compressed    = @import("compressed.zig");
 const confidential  = @import("confidential.zig");
-const duplicates    = @import("duplicate_files/core.zig");
+const duplicates    = @import("duplicate_files/common.zig");
 const integrity     = @import("integrity.zig");
 const magic_numbers = @import("magic_numbers.zig");
 const parser        = @import("parser.zig");
 const stats         = @import("stats.zig");
 const txt           = @import("text.zig");
 const useless       = @import("useless.zig");
+
+// Prevents bugs with odd sizes of buffer
+pub var buffer_size:  usize = 0;
+pub var buffer_total: usize = 0;
+
+/// Memory max usage
+pub var memory_limit: usize = 0;
+
+/// Parallel synchronization
+pub var mutex:     std.Io.Mutex     = std.Io.Mutex {.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked)};
+pub var semaphore: std.Io.Semaphore = .{};
+pub var group:     std.Io.Group     = .init;
+
+/// Nanoseconds since 1970
+pub var now: std.Io.Timestamp = .zero;
+
+pub fn init() !void {
+    data_iterator.file_stats = data_iterator.FileStatMap.init(globals.init.arena.allocator());
+    data_iterator.dir_count  = std.StringHashMap(usize).init(globals.init.arena.allocator());
+
+    // Enables JSON output results to a file in disk
+    if (config.COMPTIME_JSON_OUTPUT) {
+        if(config.config_parsed.value.JSON_OUTPUT.len != 0) try output.init();
+    }
+
+    if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
+        if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) try loadGID_UID();
+    }
+
+    // Initializes and add patterns to trie to ignore paths
+    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
+        if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
+            data_iterator.ignore_path_patterns = try ahocorasick.AhoCorasick.initEmpty(globals.init.arena.allocator());
+            for (config.config_parsed.value.IGNORE_PATTERNS) |pattern| { try data_iterator.ignore_path_patterns.add(pattern); }
+            try data_iterator.ignore_path_patterns.configure();
+        }
+    }
+
+    semaphore = std.Io.Semaphore { .permits = config.config_parsed.value.MAX_JOBS };
+    now = std.Io.Clock.real.now(globals.init.io);
+
+    // Prevents bugs with odd sizes of buffer
+    buffer_size  = config.config_parsed.value.BUFFER_SIZE / 2;
+    buffer_total = buffer_size * 2;
+
+    const total_memory: u64 = try std.process.totalSystemMemory();
+    const half_memory:  u64 = total_memory / 2;
+    memory_limit = @intCast(@min(half_memory, std.math.maxInt(usize)));
+}
+
+pub fn deinit() void {
+    if (config.COMPTIME_JSON_OUTPUT) {
+        if(config.config_parsed.value.JSON_OUTPUT.len != 0) output.deinit();
+    }
+
+    if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
+        if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) {
+            stats.ownership_GID.deinit(globals.init.arena.allocator());
+            stats.ownership_UID.deinit(globals.init.arena.allocator());
+        }
+    }
+
+    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
+        if(config.config_parsed.value.IGNORE_PATH_PATTERNS) data_iterator.ignore_path_patterns.deinit();
+    }
+
+    cleanMap(&data_iterator.dir_count);
+    cleanMap(&data_iterator.file_stats);
+}
 
 /// Enables compressed files check
 pub fn compressedFiles() !void {
@@ -228,86 +297,12 @@ pub fn duplicateRemoveFiles() !void {
 
 /// Removes empty directories, runs until no empty directory is found
 pub fn emptyRemoveDirectories() !void {
-    if (!config.COMPTIME_EMPTY_DIRECTORIES_REMOVE) return;
-
-    try output.header(config.EMPTY_DIRECTORIES_HEADER);
-
-    var total_items: u64 = 0;
-
-    // Handle functions that can exit early
-    if (try stats.emptyRemoveDirectories(.{ globals.absolute_input_path, &total_items })) {
-        return output.results(total_items, config.EMPTY_DIRECTORIES_HEADER, config.DIRECTORIES_TOTAL, config.DIRECTORIES_TOTALS);
-    }
-
-    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
-        if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
-            if(data_iterator.ignore_path_patterns.contains(globals.absolute_input_path)) return;
-        }
-    }
-
-    var folder_removed: bool = true;
-
-    while (folder_removed) {
-        folder_removed = false;
-
-        var walker: std.Io.Dir.Walker = try globals.input_directory.walk(globals.init.arena.allocator());
-        defer walker.deinit(globals.init.io);
-
-        while (true) {
-            var entry_tmp: ?std.Io.Dir.Walker.Entry = null;
-            if (try data_iterator.nextEntry(&walker, &total_items, &entry_tmp)) continue;
-
-            const entry = entry_tmp orelse break;
-            if (entry.kind != .directory) continue;
-
-            const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
-
-            if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
-                if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
-                    if(data_iterator.ignore_path_patterns.contains(absolute_path)) continue;
-                }
-            }
-
-            if (try stats.emptyRemoveDirectories(.{ absolute_path, &total_items })) folder_removed = true;
-        }
-    }
-
-    // Remove root if it is empty
-    _ = try stats.emptyRemoveDirectories(.{ globals.absolute_input_path, &total_items });
-
-    return output.results(total_items, config.EMPTY_DIRECTORIES_HEADER, config.DIRECTORIES_TOTAL, config.DIRECTORIES_TOTALS);
+    if (config.COMPTIME_EMPTY_DIRECTORIES_REMOVE) return stats.emptyRemoveDirectoriesAll();
 }
 
 /// Enables remove empty files
 pub fn emptyRemoveFiles() !void {
-    if (!config.COMPTIME_EMPTY_FILES_REMOVE) return;
-
-    try output.header(config.EMPTY_FILES_HEADER);
-
-    var total_items: u64 = 0;
-    var walker: std.Io.Dir.Walker = try globals.input_directory.walk(globals.init.arena.allocator());
-    defer walker.deinit(globals.init.io);
-
-    // No cached stats, walk the directory tree
-    while (true) {
-        var entry_tmp: ?std.Io.Dir.Walker.Entry = null;
-        if (try data_iterator.nextEntry(&walker, &total_items, &entry_tmp)) continue;
-
-        const entry = entry_tmp orelse break;
-
-        if (entry.kind != .file) continue;
-        const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
-
-        if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
-            if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
-                if(data_iterator.ignore_path_patterns.contains(absolute_path)) continue;
-            }
-        }
-
-        _ = try stats.emptyRemoveFiles(.{ absolute_path, &total_items });
-    }
-
-    return output.results(total_items, config.EMPTY_FILES_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
+    if (config.COMPTIME_EMPTY_FILES_REMOVE) return stats.emptyRemoveFilesAll();
 }
 
 /// Removes links and shortcuts
@@ -494,15 +489,6 @@ pub fn run() !void {
     }
 }
 
-// Prints error, file and line in debug mode
-pub inline fn debugPrintError(err: anyerror) void {
-    if (!config.COMPTIME_STDOUT) return;
-
-    if (builtin.mode == .debug) {
-        std.debug.print("{s}:{d} => {any}\n", .{ @src().file, @src().line, err });
-    }
-}
-
 pub fn exitCodeFn(total_items: *u64, comptime process_fn: anytype,comptime msg_fmt: []const u8, args: anytype) !void {
     try process_fn(msg_fmt, args);
     if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
@@ -607,49 +593,6 @@ pub fn createConfig() !void {
     try output.stopError(config.ERROR_CONFIG_FILE);
 }
 
-pub fn init() !void {
-    data_iterator.file_stats = data_iterator.FileStatMap.init(globals.init.arena.allocator());
-    data_iterator.dir_count  = std.StringHashMap(usize).init(globals.init.arena.allocator());
-
-    // Enables JSON output results to a file in disk
-    if (config.COMPTIME_JSON_OUTPUT) {
-        if(config.config_parsed.value.JSON_OUTPUT.len != 0) try output.init();
-    }
-
-    if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
-        if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) try loadGID_UID();
-    }
-
-    // Initializes and add patterns to trie to ignore paths
-    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
-        if(config.config_parsed.value.IGNORE_PATH_PATTERNS) {
-            data_iterator.ignore_path_patterns = try ahocorasick.AhoCorasick.initEmpty(globals.init.arena.allocator());
-            for (config.config_parsed.value.IGNORE_PATTERNS) |pattern| { try data_iterator.ignore_path_patterns.add(pattern); }
-            try data_iterator.ignore_path_patterns.configure();
-        }
-    }
-}
-
-pub fn deinit() void {
-    if (config.COMPTIME_JSON_OUTPUT) {
-        if(config.config_parsed.value.JSON_OUTPUT.len != 0) output.deinit();
-    }
-
-    if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
-        if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) {
-            stats.ownership_GID.deinit(globals.init.arena.allocator());
-            stats.ownership_UID.deinit(globals.init.arena.allocator());
-        }
-    }
-
-    if(config.COMPTIME_IGNORE_PATH_PATTERNS) {
-        if(config.config_parsed.value.IGNORE_PATH_PATTERNS) data_iterator.ignore_path_patterns.deinit();
-    }
-
-    cleanMap(&data_iterator.dir_count);
-    cleanMap(&data_iterator.file_stats);
-}
-
 fn loadGID_UID() !void {
     if (!config.COMPTIME_OWNERSHIPS_PERMISSIONS) return;
     if (!config.config_parsed.value.OWNERSHIPS_PERMISSIONS) return;
@@ -676,10 +619,10 @@ fn loadGID_UID() !void {
     }
 
     // ---- groups:  name:passwd:gid:member1,member2,... ----
-    const group = try std.Io.Dir.cwd().readFileAlloc(globals.init.io, "/etc/group", globals.init.arena.allocator(), .limited(4 << 20));
-    defer globals.init.arena.allocator().free(group);
+    const system_group = try std.Io.Dir.cwd().readFileAlloc(globals.init.io, "/etc/group", globals.init.arena.allocator(), .limited(4 << 20));
+    defer globals.init.arena.allocator().free(system_group);
 
-    lines = std.mem.splitScalar(u8, group, '\n');
+    lines = std.mem.splitScalar(u8, system_group, '\n');
     while (lines.next()) |line| {
         if (line.len == 0 or line[0] == '#') continue;
 

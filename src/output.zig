@@ -209,9 +209,9 @@ fn total(comptime result_type: []const u8, args: anytype) !void {
     defer output_mutex.unlock(globals.init.io);
 
     try stdout_write_flush("\n\n\t\t"
-        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[36m")
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[36m" else "")
         ++ config.TOTAL_MESSAGE
-        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[0m")
+        ++ (if (config.COMPTIME_EMOJI_COLOR) "\x1b[0m"  else "")
         ++ "\n\t\t\t");
 
     return stdout_write_flush(try std.fmt.bufPrint(globals.buffer, "{d} {s}\n", .{args[0], result_type}));

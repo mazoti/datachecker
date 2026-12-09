@@ -28,9 +28,14 @@ pub var buffer_total: usize = 0;
 pub var memory_limit: usize = 0;
 
 /// Parallel synchronization
-pub var mutex:     std.Io.Mutex     = std.Io.Mutex {.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked)};
-pub var semaphore: std.Io.Semaphore = .{};
-pub var group:     std.Io.Group     = .init;
+const Parallel     = config.COMPTIME_DUPLICATE_FILES_PARALLEL or config.COMPTIME_INTEGRITY_FILES_PARALLEL;
+const IoMutex      = if (Parallel) std.Io.Mutex     else void;
+const IoSemaphore  = if (Parallel) std.Io.Semaphore else void;
+const IoGroup      = if (Parallel) std.Io.Group     else void;
+
+pub var mutex:     IoMutex     = if (Parallel) std.Io.Mutex {.state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked)} else {};
+pub var semaphore: IoSemaphore = if (Parallel) .{} else {};
+pub var group:     IoGroup     = if (Parallel) .init else {};
 
 /// Nanoseconds since 1970
 pub var now: std.Io.Timestamp = .zero;
@@ -57,7 +62,7 @@ pub fn init() !void {
         }
     }
 
-    semaphore = std.Io.Semaphore { .permits = config.config_parsed.value.MAX_JOBS };
+    if (config.COMPTIME_DUPLICATE_FILES_PARALLEL or config.COMPTIME_INTEGRITY_FILES_PARALLEL) semaphore = std.Io.Semaphore { .permits = config.config_parsed.value.MAX_JOBS };
     now = std.Io.Clock.real.now(globals.init.io);
 
     // Prevents bugs with odd sizes of buffer

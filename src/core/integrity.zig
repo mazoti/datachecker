@@ -24,16 +24,19 @@ pub fn checkParallel(total_items: *u64) !bool {
     var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
 
-    while (try fi.next(total_items)) |entry| {
-        if (fi.using_cache) {
-            const extension: []const u8 = std.fs.path.extension(entry.path);
-            if (extension.len == 0) continue;
+    if (fi.using_cache) {
+         while (try fi.next(total_items)) |entry| {
+             const extension: []const u8 = std.fs.path.extension(entry.path);
+             if (extension.len == 0) continue;
 
-            if (hash_functions_map.get(extension)) |func| {
-                try core.semaphore.wait(io);
-                core.group.async(io, hashParallel, .{entry.path, total_items, false, func.parallel});
-            }
-        } else {
+             if (hash_functions_map.get(extension)) |func| {
+                 try core.semaphore.wait(io);
+                 core.group.async(io, hashParallel, .{entry.path, total_items, false, func.parallel});
+             }
+
+         }
+    } else {
+        while (try fi.next(total_items)) |entry| {
             if (core.getExtensionLowercase(entry.path)) |lowercase| {
                 if (hash_functions_map.get(lowercase)) |func| {
                     const entry_path: []const u8 = try globals.init.arena.allocator().dupe(u8, entry.path);
@@ -43,6 +46,7 @@ pub fn checkParallel(total_items: *u64) !bool {
             }
         }
     }
+
     try core.group.await(io);
     return false;
 }
@@ -77,6 +81,8 @@ void) void {
 }
 
 fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []const u8, algorithm: type) void {
+    if (!config.COMPTIME_INTEGRITY_FILES_PARALLEL) return;
+
     const hex_size: usize = algorithm.digest_length * 2;
 
     var hash_code:                             [hex_size]u8 = undefined;
@@ -109,7 +115,9 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     };
 
     if (chunk.len == 0) {
-        var file_writer: std.Io.File.Writer = hash_file.writer(globals.init.io, &globals.io_buffer);
+        var io_buffer: [config.COMPTIME_IO_BUFFER_SIZE]u8 = undefined;
+
+        var file_writer: std.Io.File.Writer = hash_file.writer(globals.init.io, &io_buffer);
         file_writer.interface.writeAll(&std.fmt.bytesToHex(calc_hash, .lower)) catch |err| {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
             return globals.debugPrintError(err);

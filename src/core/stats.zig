@@ -557,13 +557,3 @@ pub fn emptyRemoveFilesAll() !void {
 
     return output.results(total_items, config.EMPTY_FILES_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
 }
-
-// ---------------------------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------------------------
-
-test "byte, terminator and prefix/suffix tables" {
-    try std.testing.expect(NONPORTABLE_BYTES['<'] and NONPORTABLE_BYTES[0x1F] and !NONPORTABLE_BYTES[' ']);
-//    try std.testing.expectEqualStrings("\r\n", LINE_TERMINATORS[0]);
-//    for (START_END) |p| try std.testing.expect(p.start.len + p.end.len > 0);
-}

@@ -139,15 +139,15 @@ fn hashParallelCore(hash_file_path: []const u8, total_items: *u64, extension: []
     }
 
     const hash_code_bytes: []u8 = std.fmt.hexToBytes(&hash_code_bytes_buffer, &hash_code) catch |err| switch (err) {
-            error.InvalidCharacter => {
-                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-                if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path}) catch return;
-                return messageSumMutex(output.err, total_items, 1, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
-            },
-            else => {
-                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-                return globals.debugPrintError(err);
-            },
+        error.InvalidCharacter => {
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+            if (config.COMPTIME_JSON_OUTPUT) output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path}) catch return;
+            return messageSumMutex(output.err, total_items, 1, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+        },
+        else => {
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+            return globals.debugPrintError(err);
+        },
     };
 
     if(std.mem.eql(u8, &calc_hash, hash_code_bytes)) {
@@ -221,15 +221,15 @@ fn hashSingleCore(hash_file_path: []const u8, total_items: *u64, extension: []co
     }
 
     const hash_code_bytes: []u8 = std.fmt.hexToBytes(&hash_code_bytes_buffer, &hash_code) catch |err| switch (err) {
-            error.InvalidCharacter => {
-                if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
-                try core.exitCodeFn(total_items, output.err, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
-                return true;
-            },
-            else => {
-                if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
-                return err;
-            }
+        error.InvalidCharacter => {
+            if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.integrity_files, config.Status.ERROR, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+            try core.exitCodeFn(total_items, output.err, config.INTEGRITY_FILES_ERROR_CHAR, .{hash_file_path});
+            return true;
+        },
+        else => {
+            if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+            return err;
+        }
     };
 
     if(std.mem.eql(u8, &calc_hash, hash_code_bytes)) {

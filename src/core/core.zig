@@ -255,7 +255,7 @@ pub fn ownershipsPermissions() !void {
 /// Enables parse files
 pub fn parseFiles() !void {
     if (!config.config_parsed.value.PARSE_FILES) return output.alignedDisabled(config.PARSE_FILES_HEADER);
-    try data_iterator.decorate(false, data_iterator.Filter.Files, parser.parseFiles, config.PARSE_FILES_HEADER, config.PARSE_FILES_TOTAL, config.PARSE_FILES_TOTALS);
+    try data_iterator.decorate(false, data_iterator.Filter.Files, parser.parseFiles, config.PARSE_FILES_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
 }
 
 /// Enables temporary files check
@@ -454,7 +454,7 @@ pub fn run() !void {
     }
 
     if (config.COMPTIME_PARSE_FILES) {
-        if (config.config_parsed.value.PARSE_FILES) try data_iterator.decorate(false, data_iterator.Filter.Files, parser.parseFiles, config.PARSE_FILES_HEADER, config.PARSE_FILES_TOTAL, config.PARSE_FILES_TOTALS)
+        if (config.config_parsed.value.PARSE_FILES) try data_iterator.decorate(false, data_iterator.Filter.Files, parser.parseFiles, config.PARSE_FILES_HEADER, config.FILES_TOTAL, config.FILES_TOTALS)
             else try output.alignedDisabled(config.PARSE_FILES_HEADER);
     }
 
@@ -535,10 +535,10 @@ pub fn hashFile(comptime Hash: type, filepath: []const u8, final_hash: *[Hash.di
                 return err;
             },
         };
-        hasher.update(chunk[0..chunk.len]);
+        hasher.update(chunk);
     }
 
-    std.debug.panic("SHOULD NEVER PASS HERE");
+    unreachable;
 }
 
 pub fn readExactChunk(reader: *std.Io.File.Reader, size: usize, filepath: []const u8, total_items: *u64) !?[]const u8 {

@@ -47,7 +47,6 @@ const TEXT_EXTENSIONS = if (config.COMPTIME_END_OF_LINE or config.COMPTIME_UTF8_
     break :blk std.StaticStringMap(void).initComptime(kvs);
 } else void;
 
-///
 pub fn endOfLine(total_items: *u64) !bool {
     // Initializes Aho-Corasick trie
     var ac: ahocorasick.AhoCorasick = try ahocorasick.AhoCorasick.initEmpty(globals.init.arena.allocator());
@@ -129,7 +128,6 @@ fn checkEOL(args: anytype) !void {
     std.debug.panic("SHOULD NEVER PASS HERE");
 }
 
-///
 pub fn utf8Encoding(args: anytype) !bool {
     const lowercase_extension = core.getExtensionLowercase(args[0]) orelse return false;
     if (!TEXT_EXTENSIONS.has(lowercase_extension)) return false;

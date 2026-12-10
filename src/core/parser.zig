@@ -8,43 +8,97 @@ const globals = @import("globals");
 const output  = @import("output");
 const std     = @import("std");
 
-/// Parses files according to extension
-pub fn parseFiles(args: anytype) !bool {
-    if (args[0].len >= 7) {
-        if (std.ascii.eqlIgnoreCase(args[0][args[0].len - 7 ..], ".tar.gz")) return decompressTARGZ(args);
-        if (std.ascii.eqlIgnoreCase(args[0][args[0].len - 7 ..], ".tar.xz")) return decompressTARXZ(args);
+const FileFormat = enum {
+    tar_gz,
+    tar_xz,
+    tar_zst,
+    tar_lzma,
+    gz,
+    tgz,
+    lzma,
+    xz,
+    txz,
+    zst,
+    tzst,
+    jar,
+    zip,
+    zlib,
+    json,
+    tar,
+    unsupported,
+};
 
-        if (args[0].len >= 8 and std.ascii.eqlIgnoreCase(args[0][args[0].len - 8 ..], ".tar.zst"))  return decompressTARZST(args);
-        if (args[0].len >= 9 and std.ascii.eqlIgnoreCase(args[0][args[0].len - 9 ..], ".tar.lzma")) return decompressTARLZMA(args);
+/// Case-insensitive suffix comparison without allocations.
+inline fn endsWithIgnoreCase(path: []const u8, suffix: []const u8) bool {
+    return path.len >= suffix.len and std.ascii.eqlIgnoreCase(path[path.len - suffix.len ..], suffix);
+}
+
+/// Identifies the file format using its extension.
+///
+/// Compound extensions must precede their shorter equivalents.
+fn detectFileFormat(path: []const u8) FileFormat {
+    inline for (.{
+        .{ ".tar.lzma", FileFormat.tar_lzma },
+        .{ ".tar.zst",  FileFormat.tar_zst  },
+        .{ ".tar.gz",   FileFormat.tar_gz   },
+        .{ ".tar.xz",   FileFormat.tar_xz   },
+        .{ ".gz",       FileFormat.gz       },
+        .{ ".tgz",      FileFormat.tgz      },
+        .{ ".lzma",     FileFormat.lzma     },
+        .{ ".xz",       FileFormat.xz       },
+        .{ ".txz",      FileFormat.txz      },
+        .{ ".zst",      FileFormat.zst      },
+        .{ ".tzst",     FileFormat.tzst     },
+        .{ ".jar",      FileFormat.jar      },
+        .{ ".zip",      FileFormat.zip      },
+        .{ ".zlib",     FileFormat.zlib     },
+        .{ ".json",     FileFormat.json     },
+        .{ ".tar",      FileFormat.tar      },
+    }) |candidate| {
+        if (endsWithIgnoreCase(path, candidate[0])) return candidate[1];
     }
 
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".gz"))   return decompressGZ(args);
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".tgz"))  return decompressTARGZ(args);
+    return .unsupported;
+}
 
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".lzma")) return decompressLZMA(args);
+/// Parses files according to their extension.
+pub fn parseFiles(args: anytype) !bool {
+    const format = detectFileFormat(args[0]);
+    if (format == .unsupported) return false;
 
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".xz"))   return decompressXZ(args);
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".txz"))  return decompressTARXZ(args);
+    // Count recognized files before processing, preserving original behavior.
+    args[1].* += 1;
 
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".zst"))  return decompressZST(args);
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".tzst")) return decompressTARZST(args);
+    return switch (format) {
+        .tar_gz      => decompressTARGZ(args),
+        .tar_xz      => decompressTARXZ(args),
+        .tar_zst     => decompressTARZST(args),
+        .tar_lzma    => decompressTARLZMA(args),
+        .gz          => decompressGZ(args),
+        .tgz         => decompressTARGZ(args),
+        .lzma        => decompressLZMA(args),
+        .xz          => decompressXZ(args),
+        .txz         => decompressTARXZ(args),
+        .zst         => decompressZST(args),
+        .tzst        => decompressTARZST(args),
+        .jar, .zip   => decompressZIP(args),
+        .zlib        => decompressZLIB(args),
+        .json        => parseJSON(args),
+        .tar         => parseTAR(args),
+        .unsupported => unreachable,
+    };
+}
 
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".jar"))  return decompressZIP(args);
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".zip"))  return decompressZIP(args);
-
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".zlib")) return decompressZLIB(args);
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".json")) return parseJSON(args);
-    if (std.ascii.eqlIgnoreCase(std.fs.path.extension(args[0]), ".tar"))  return parseTAR(args);
-
-    return false;
+inline fn enabledJSON() bool {
+    return config.COMPTIME_JSON_OUTPUT and config.config_parsed.value.JSON_OUTPUT.len != 0;
 }
 
 /// Prints error, set globals state and exits true
 fn parseError(args: anytype, err: anytype) !bool {
     globals.debugPrintError(err);
-    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.ERROR, config.PARSE_FILES_ERROR, .{args[0]});
-    try core.exitCodeFn(args[1], output.err, config.PARSE_FILES_ERROR, .{args[0]});
     if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+    if (enabledJSON()) try output.add(&output.output_results.parse_files, config.Status.ERROR, config.PARSE_FILES_ERROR, .{args[0]});
+    try core.exitCodeFn(args[1], output.err, config.PARSE_FILES_ERROR, .{args[0]});
     return true;
 }
 
@@ -53,7 +107,7 @@ fn parseStreamTooLongError(args: anytype, err: anytype) !bool {
     globals.debugPrintError(err);
 
     if (err == error.StreamTooLong) {
-        if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.ERROR, config.ERROR_STREAM_TOO_LONG, .{args[0]});
+        if (enabledJSON()) try output.add(&output.output_results.parse_files, config.Status.ERROR, config.ERROR_STREAM_TOO_LONG, .{args[0]});
         try core.exitCodeFn(args[1], output.err, config.ERROR_STREAM_TOO_LONG, .{args[0]});
         return true;
     }
@@ -379,7 +433,7 @@ fn decompressZST(args: anytype) !bool {
 }
 
 fn parse_ok(args: anytype) !bool {
-    if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.parse_files, config.Status.OK, "{s}", .{args[0]});
+    if (enabledJSON()) try output.add(&output.output_results.parse_files, config.Status.OK, "{s}", .{args[0]});
     try output.stdout("\n\t\t");
     try output.ok("{s}", .{args[0]});
     return false;

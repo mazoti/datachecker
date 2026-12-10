@@ -14,6 +14,7 @@
 //!     zig build run -- -i download
 //!     zig build run -- -drm download
 //!     zig build run -- -edrm download
+//!     zig build run -- -pf download
 //!
 //! `all` and `deploy` can be limited to some targets: a target is built when its
 //! triple contains any of the given texts (repeat the option to give several):

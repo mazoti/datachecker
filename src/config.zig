@@ -556,9 +556,6 @@ pub const INTEGRITY_FILES_TOTALS             = console("hashes processed");
 pub const NONPORTABLE_CHARS_TOTAL            = console("item with non-portable characters");
 pub const NONPORTABLE_CHARS_TOTALS           = console("items with non-portable characters");
 
-pub const PARSE_FILES_TOTAL                  = console("error found");
-pub const PARSE_FILES_TOTALS                 = console("errors found");
-
 // Header messages
 pub const CONFIG_MESSAGE_HEADER              = header("Loading config.json...");
 pub const CONFIG_MESSAGE_HEADER_DEFAULT      = header("Loading default configuration...");

@@ -170,7 +170,6 @@ fn init(system_init: *const std.process.Init) !void {
     globals.init = system_init;
 
     try output.init();
-    defer output.deinit();
 
     // Prints banner before any processing to provide immediate feedback in slow operations
     try output.banner();
@@ -237,6 +236,9 @@ fn init(system_init: *const std.process.Init) !void {
     // Get absolute path of input directory directory
     globals.absolute_input_path = try globals.input_directory.realPathFileAlloc(globals.init.io, ".", globals.init.arena.allocator());
     defer globals.init.arena.allocator().free(globals.absolute_input_path);
+
+    try output.initJSON();
+    defer output.deinit();
 
     try core.init();
     defer core.deinit();

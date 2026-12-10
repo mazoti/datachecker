@@ -32,6 +32,9 @@ const std         = @import("std");
 
 pub const Filter = enum { Files, Directories, Both };
 
+/// Buffer for storing file paths
+pub var iterator_path_buffer: [std.fs.max_path_bytes]u8 = undefined;
+
 /// AC trie with patterns used to ignore paths
 pub var ignore_path_patterns: ahocorasick.AhoCorasick = if(config.COMPTIME_IGNORE_PATH_PATTERNS) undefined else void;
 
@@ -239,7 +242,7 @@ pub fn decorate(
         if (comptime filter == .Directories) { if (entry.kind != .directory) continue; }
         if (comptime filter == .Both)        { if (entry.kind != .directory and entry.kind != .file) continue; }
 
-        const absolute_path: []const u8 = try std.fmt.bufPrint(&globals.max_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
+        const absolute_path: []const u8 = try std.fmt.bufPrint(&iterator_path_buffer, "{s}{c}{s}", .{ globals.absolute_input_path, std.fs.path.sep, entry.path });
         if (ignorePath(absolute_path)) continue;
 
         // Adds the file or folder to cache

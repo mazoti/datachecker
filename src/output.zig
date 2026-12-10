@@ -12,7 +12,6 @@
 //!
 //! Copyright © 2025-present Marcos Mazoti
 
-const builtin = @import("builtin");
 const config  = @import("config");
 const globals = @import("globals");
 const std     = @import("std");
@@ -27,11 +26,11 @@ const up_clear = "\x1b[1A\x1b[2K";
 pub var output_results: Output = if (config.COMPTIME_JSON_OUTPUT) undefined else {};
 
 const IoMutex = if (config.COMPTIME_STDOUT or config.COMPTIME_JSON_OUTPUT) std.Io.Mutex else void;
-var output_mutex: IoMutex = if (config.COMPTIME_STDOUT or config.COMPTIME_JSON_OUTPUT) std.Io.Mutex { .state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked) } else void;
+var output_mutex: IoMutex = if (config.COMPTIME_STDOUT)      std.Io.Mutex { .state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked) } else void;
+var json_mutex:   IoMutex = if (config.COMPTIME_JSON_OUTPUT) std.Io.Mutex { .state = std.atomic.Value(std.Io.Mutex.State).init(.unlocked) } else void;
 
 /// Terminal I/O operations
 var file_writer_stdout:           std.Io.File.Writer = if (config.COMPTIME_STDOUT) undefined else void;
-var file_writer_stdout_interface: *std.Io.Writer     = if (config.COMPTIME_STDOUT) undefined else void;
 
 const Output = if (config.COMPTIME_JSON_OUTPUT) struct {
     version: []const u8,
@@ -84,13 +83,12 @@ inline fn enabledJSON() bool {
 
 /// Creates the empty result lists. Call once, before the first `add()`.
 pub fn init() !void {
-    if(!config.COMPTIME_STDOUT and !config.COMPTIME_JSON_OUTPUT) return;
-
     if(config.COMPTIME_STDOUT) {
         file_writer_stdout = .init(.stdout(), globals.init.io, &globals.io_buffer);
-        file_writer_stdout_interface = &file_writer_stdout.interface;
     }
+}
 
+pub fn initJSON() !void {
     if(enabledJSON()) {
         inline for (comptime std.meta.fieldNames(Output)) |name| {
             const Field = @FieldType(Output, name);
@@ -115,23 +113,23 @@ pub fn init() !void {
 pub fn deinit() void {
     if(!config.COMPTIME_STDOUT and !config.COMPTIME_JSON_OUTPUT) return;
 
-    if(config.COMPTIME_STDOUT) {
-        stdout(cursor_up_2_lines) catch {};
-        header(config.JSON_OUTPUT_HEADER) catch {};
-    }
-
     if (enabledJSON()) {
+        if(config.COMPTIME_STDOUT) {
+            stdout(cursor_up_2_lines) catch {};
+            header(config.JSON_OUTPUT_HEADER) catch {};
+        }
+
          if (config.COMPTIME_JSON_OUTPUT_COMPRESSED) write(config.config_parsed.value.JSON_OUTPUT_COMPRESSED) else write(false);
         // Frees every list and leaves it empty (never `undefined`).
         inline for (comptime std.meta.fieldNames(Output)) |name| {
             if (comptime @FieldType(Output, name) == std.ArrayList(config.FileResult))      clean(&@field(output_results, name));
             if (comptime @FieldType(Output, name) == std.ArrayList(config.DuplicateResult)) cleanDuplicate(&@field(output_results, name));
         }
-    }
 
-    if(config.COMPTIME_STDOUT) {
-        alignedOk(config.JSON_OUTPUT_HEADER) catch {};
-        stdout("\n\n") catch {};
+        if(config.COMPTIME_STDOUT) {
+            alignedOk(config.JSON_OUTPUT_HEADER) catch {};
+            stdout("\n\n") catch {};
+        }
     }
 }
 
@@ -144,13 +142,8 @@ pub fn add(file_result: *std.ArrayList(config.FileResult), message_status: confi
     const message: []const u8 = try std.fmt.allocPrint(globals.init.arena.allocator(), fmt_message, args);
     errdefer globals.init.arena.allocator().free(message);
 
-    output_mutex.lock(globals.init.io) catch |lock_err| {
-        if (builtin.mode == .debug) {
-            std.debug.print("{s}:{d} => {any}\n", .{ @src().file, @src().line, lock_err });
-            return lock_err;
-        }
-    };
-    defer output_mutex.unlock(globals.init.io);
+    try json_mutex.lock(globals.init.io);
+    defer json_mutex.unlock(globals.init.io);
 
     try file_result.append(globals.init.arena.allocator(), .{ .status = message_status, .message = message });
 }
@@ -218,9 +211,7 @@ fn serialize(w: *std.Io.Writer) std.Io.Writer.Error!void {
                 }
 
                 try json.endArray();
-            } else {
-                try json.write(@field(output_results, name));
-            }
+            } else  try json.write(@field(output_results, name));
         }
     }
     try json.endObject();

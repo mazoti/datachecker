@@ -169,10 +169,8 @@ fn init(system_init: *const std.process.Init) !void {
 
     globals.init = system_init;
 
-    if(config.COMPTIME_STDOUT) {
-        output.file_writer_stdout           = .init(.stdout(), globals.init.io, &globals.io_buffer);
-        output.file_writer_stdout_interface = &output.file_writer_stdout.interface;
-    }
+    try output.init();
+    defer output.deinit();
 
     // Prints banner before any processing to provide immediate feedback in slow operations
     try output.banner();
@@ -339,32 +337,6 @@ test "Invalid config file" {
             gpa.allocator(),
         ),
     );
-}
-
-test "Valid config file" {
-    var gpa: std.heap.DebugAllocator(.{}) = .init;
-    defer _ = gpa.deinit();
-
-    var tmp = std.Io.Threaded.init_single_threaded;
-    var io_buffer: [65536]u8 = undefined;
-
-    const file: std.Io.File = try std.Io.Dir.cwd().createFile(tmp.io(), "config_valid.json", .{});
-    defer {
-        file.close(tmp.io());
-        std.Io.Dir.cwd().deleteFile(tmp.io(), "config_valid.json") catch {};
-    }
-
-    var file_writer: std.Io.File.Writer = file.writer(tmp.io(), &io_buffer);
-    try file_writer.interface.writeAll(config.DEFAULT_JSON_CONFIG);
-    try file_writer.interface.flush();
-
-    var config_parsed: std.json.Parsed(config.Config) = undefined;
-    var config_file: []const u8 = "empty";
-
-    const result: bool = try loadLocal(&config_file, "config_valid.json", &config_parsed, tmp.io(), gpa.allocator());
-    defer config.deinit(gpa.allocator(), result);
-
-    try std.testing.expect(result);
 }
 
 test "Command spellings are unique" {

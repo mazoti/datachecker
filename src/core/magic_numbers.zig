@@ -296,20 +296,14 @@ fn findType(filepath: []const u8, buffer: []u8) ?[]const u8 {
 
     // Try matching against complex format validators
     for (format_config_map.keys()) |key| {
-        file_reader.seekTo(0) catch |err| {
-            return nullErr(err);
-        };
+        file_reader.seekTo(0) catch |err| { return nullErr(err); };
 
         const value: FormatConfig = format_config_map.get(key).?;
 
-        if (value.offset > 0) file_reader.seekTo(value.offset) catch |err| {
-            return nullErr(err);
-        };
+        if (value.offset > 0) file_reader.seekTo(value.offset) catch |err| { return nullErr(err); };
 
         const chunk_tmp2: ?[]const u8 = core.readExactChunk(&file_reader, value.size, filepath, &total_items)
-            catch |err| {
-                return nullErr(err);
-            };
+            catch |err| { return nullErr(err); };
 
         if (chunk_tmp2) |_| { if (value.validator(buffer)) return key; }
     }
@@ -321,9 +315,7 @@ fn makeCheckerAND(comptime signatures: []const struct{ offset: usize, bytes: []c
     return struct {
         fn check(buffer: []const u8) bool {
             inline for (signatures) |sig| {
-                if (!std.mem.eql(u8, buffer[sig.offset..sig.offset + sig.bytes.len], sig.bytes)) {
-                    return false;
-                }
+                if (!std.mem.eql(u8, buffer[sig.offset..sig.offset + sig.bytes.len], sig.bytes)) return false;
             }
             return true;
         }
@@ -334,9 +326,7 @@ fn makeCheckerOR(comptime signatures: []const struct{ offset: usize, bytes: []co
     return struct {
         fn check(buffer: []const u8) bool {
             inline for (signatures) |sig| {
-                if (std.mem.eql(u8, buffer[sig.offset..sig.offset + sig.bytes.len], sig.bytes)) {
-                    return true;
-                }
+                if (std.mem.eql(u8, buffer[sig.offset..sig.offset + sig.bytes.len], sig.bytes)) return true;
             }
             return false;
         }

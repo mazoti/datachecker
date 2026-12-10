@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/mazoti/datachecker?style=flat-square"></a>
-  <img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-blue?style=flat-square">
+  <img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.1-blue?style=flat-square">
   <a href="build.zig.zon"><img alt="Built with Zig" src="https://img.shields.io/badge/built%20with-Zig-f7a41d?style=flat-square&amp;logo=zig&amp;logoColor=white"></a>
   <img alt="Platforms: Linux, macOS, Windows, BSD" src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20BSD-lightgrey?style=flat-square">
 </p>
@@ -25,7 +25,7 @@
 
 ---
 
-**DataChecker** points at a directory and tells you what is wrong with it, before it causes trouble in a backup, a release, a migration or an audit. It offers 30 checks to run together or one at a time, labels every finding with a clear status and sets an exit code that scripts and CI can act on.
+**DataChecker** points at a directory and tells you what is wrong with it, before it causes trouble in a backup, a release, a migration or an audit. It offers 20+ checks to run together or one at a time, labels every finding with a clear status and sets an exit code that scripts and CI can act on.
 
 | Area | What DataChecker looks for |
 |---|---|
@@ -34,7 +34,7 @@
 | **Risk** | files containing passwords, tokens or private keys; binaries shipped with debug symbols; world-writable permissions |
 | **Corruption** | content that doesn't match the file extension; archives and JSON that fail to parse |
 | **Portability** | names and paths that won't survive another filesystem, symlinks, wrong line endings, non-UTF-8 text |
-| **Integrity** | create and verify checksums with 26 hash algorithms |
+| **Integrity** | create and verify checksums with 20+ hash algorithms |
 
 - **Tiny and self-contained.** One static binary with no third-party dependencies.
 - **Safe by default.** Scans never delete anything. Cleanup is a separate, explicit set of `*_rm` commands.
@@ -48,7 +48,7 @@
 ```text
 $ datachecker /home/user/archive
 
-🔬 DataChecker v0.3.1 by Marcos Mazoti - https://mazoti.github.io/datachecker
+🔬 DataChecker v0.3.2 by Marcos Mazoti - https://mazoti.github.io/datachecker
 
     Loading default configuration...                    OK
     Looking for compressed files...                     OK
@@ -114,13 +114,11 @@ Already have DataChecker? It can verify downloads itself: put the `.xz` and its 
 |---|---|
 | Linux (static, musl) | `x86_64`, `aarch64`, `aarch64be`, `powerpc64`, `powerpc64le`, `mips64` |
 | Linux (glibc) | `riscv64`, `s390x`, `loongarch64`, `powerpc64le`, `mips64el`, `sparc64` |
-| macOS | `x86_64`, `aarch64` |
 | FreeBSD | `x86_64`, `aarch64`, `riscv64`, `powerpc64` |
 | NetBSD | `x86_64`, `aarch64` |
 | OpenBSD | `x86_64`, `aarch64`, `riscv64`, `powerpc64`, `sparc64` |
 | Android | `aarch64`, `x86_64` |
 | Apple simulators | iOS, tvOS and watchOS (`aarch64`, `x86_64`); visionOS (`aarch64`) |
-| Windows | `x86_64` |
 
 Folders are named `<arch>-<os>[-<abi>]`, for example `aarch64-macos` or `x86_64-linux-musl`. The binaries are cross-compiled with Zig and the project has been tested on x86_64 only, so please report problems on other targets.
 
@@ -452,18 +450,6 @@ zig build run -- -edrm download      # remove empty directories
 
 - `COMPTIME_STDOUT = false`, together with `COMPTIME_EMOJI_COLOR = false`, builds a **silent** binary that prints nothing to stdout or stderr. Read its results from the JSON report and the exit code.
 - Incompatible combinations stop the build with a clear message: colors without stdout, JSON output without its compressed variant, or an I/O buffer under 16384 bytes.
-
-## Contributing
-
-Issues and pull requests are welcome. Before opening a pull request, run `zig build test` and `zig build check`.
-
-Adding a check touches four places:
-
-1. **`src/modules/`**: the check itself (see `stats.zig` for small examples).
-2. **`src/modules/core.zig`**: a wrapper that runs it through the helpers in `src/decorators.zig`, and a call in `run()`.
-3. **`src/main.zig`**: an entry in the `commands` table (long name and short alias).
-4. **`src/config.zig`**: a `COMPTIME_*` switch, a `config.json` field with its default, a field in the JSON report type, an entry in the command
-table (it generates `--help`), plus the header and result messages.
 
 ## License
 

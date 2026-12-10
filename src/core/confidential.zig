@@ -62,14 +62,13 @@ fn checkConfidentialFiles(args: anytype) !void {
     var file_reader: std.Io.File.Reader = input_file.reader(globals.init.io, globals.buffer);
 
     while (true) {
-        const chunk: []u8 = file_reader.interface.take(config.config_parsed.value.BUFFER_SIZE)
-            catch |err| switch (err) {
-                error.EndOfStream => {
-                    if (!args[2].containsBuffer(file_reader.interface.buffer[0..file_reader.interface.end])) return;
-                    return confidential_warning(args);
-                },
-                else => return err,
-            };
+        const chunk: []u8 = file_reader.interface.take(config.config_parsed.value.BUFFER_SIZE) catch |err| switch (err) {
+            error.EndOfStream => {
+                if (!args[2].containsBuffer(file_reader.interface.buffer[0..file_reader.interface.end])) return;
+                return confidential_warning(args);
+            },
+            else => return err,
+        };
 
         if (args[2].containsBuffer(chunk[0..chunk.len])) return confidential_warning(args);
     }

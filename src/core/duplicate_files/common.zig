@@ -36,10 +36,7 @@ pub fn cleanArrayMap(comptime T: type, removed_list: *std.ArrayList([]const u8),
 }
 
 /// Cleans up a hash map and free all its memory
-pub fn cleanHashMap(
-    comptime T: type,
-    map: *std.AutoArrayHashMapUnmanaged(T, std.ArrayList([]const u8)),
-) void {
+pub fn cleanHashMap(comptime T: type, map: *std.AutoArrayHashMapUnmanaged(T, std.ArrayList([]const u8))) void {
     var iter = map.iterator();
     while (iter.next()) |entry| { cleanList(std.ArrayList([]const u8), entry.value_ptr); }
     map.deinit(globals.init.arena.allocator());
@@ -68,7 +65,6 @@ fn groupFileBySizeCore(stat: *const std.Io.File.Stat, map: *std.AutoArrayHashMap
     if (stat.size == 0) return;
 
     const gop: std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8)).GetOrPutResult = try map.getOrPut(globals.init.arena.allocator(), @intCast(stat.size));
-
     if (!gop.found_existing) gop.value_ptr.* = std.ArrayList([]const u8).empty;
 
     const data: []const u8 = try globals.init.arena.allocator().dupe(u8, absolute_path);
@@ -109,6 +105,7 @@ pub fn groupSameFiles(paths: *const std.ArrayList([]const u8), results: *std.Arr
         var path_list: std.array_list.Aligned([]u8, null) = std.ArrayList([]u8).empty;
 
         const data: []u8 = try globals.init.arena.allocator().dupe(u8, path);
+
         errdefer globals.init.arena.allocator().free(data);
         try path_list.append(globals.init.arena.allocator(), data);
 

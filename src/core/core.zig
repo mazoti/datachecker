@@ -3,7 +3,6 @@
 //! Copyright © 2025-present Marcos Mazoti
 
 const ahocorasick   = @import("ahocorasick");
-const builtin       = @import("builtin");
 const config        = @import("config");
 const data_iterator = @import("data_iterator");
 const globals       = @import("globals");
@@ -44,11 +43,6 @@ pub fn init() !void {
     data_iterator.file_stats = data_iterator.FileStatMap.init(globals.init.arena.allocator());
     data_iterator.dir_count  = std.StringHashMap(usize).init(globals.init.arena.allocator());
 
-    // Enables JSON output results to a file in disk
-    if (config.COMPTIME_JSON_OUTPUT) {
-        if(config.config_parsed.value.JSON_OUTPUT.len != 0) try output.init();
-    }
-
     if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
         if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) try loadGID_UID();
     }
@@ -75,10 +69,6 @@ pub fn init() !void {
 }
 
 pub fn deinit() void {
-    if (config.COMPTIME_JSON_OUTPUT) {
-        if(config.config_parsed.value.JSON_OUTPUT.len != 0) output.deinit();
-    }
-
     if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
         if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) {
             stats.ownership_GID.deinit(globals.init.arena.allocator());
@@ -144,7 +134,7 @@ pub fn emptyDirectories() !void {
 
 /// Enables empty files check
 pub fn emptyFiles() !void {
-    if (!config.config_parsed.value.EMPTY_FILES) return output.alignedDisabled(config.DUPLICATE_FILES_HEADER);
+    if (!config.config_parsed.value.EMPTY_FILES) return output.alignedDisabled(config.EMPTY_FILES_HEADER);
     try data_iterator.decorate(false, data_iterator.Filter.Files, stats.emptyFiles, config.EMPTY_FILES_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
 }
 
@@ -178,7 +168,7 @@ pub fn filesOlderATime() !void {
     try data_iterator.decorate(true, data_iterator.Filter.Files, stats.filesOlderATime, config.FILES_OLDER_ATIME_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
 }
 
-/// Enables file search with older modified time
+/// Enables file search with older change time
 pub fn filesOlderCTime() !void {
     if (!config.config_parsed.value.FILES_OLDER_CTIME) return output.alignedDisabled(config.FILES_OLDER_CTIME_HEADER);
     try data_iterator.decorate(true, data_iterator.Filter.Files, stats.filesOlderCTime, config.FILES_OLDER_CTIME_HEADER, config.FILES_TOTAL, config.FILES_TOTALS);
@@ -198,8 +188,8 @@ pub fn fullPathSize() !void {
 
 /// Enables integrity files check in parallel
 pub fn integrityFilesParallel() !void {
-    if (!config.config_parsed.value.INTEGRITY_FILES_PARALLEL) return output.alignedDisabled(config.INTEGRITY_FILES_HEADER);
-    try data_iterator.decorateWalker(integrity.checkParallel, config.INTEGRITY_FILES_HEADER, config.INTEGRITY_FILES_TOTAL, config.INTEGRITY_FILES_TOTALS);
+    if (!config.config_parsed.value.INTEGRITY_FILES_PARALLEL) return output.alignedDisabled(config.INTEGRITY_FILES_PARALLEL_HEADER);
+    try data_iterator.decorateWalker(integrity.checkParallel, config.INTEGRITY_FILES_PARALLEL_HEADER, config.INTEGRITY_FILES_TOTAL, config.INTEGRITY_FILES_TOTALS);
 }
 
 /// Enables integrity files check
@@ -494,7 +484,7 @@ pub fn run() !void {
     }
 }
 
-pub fn exitCodeFn(total_items: *u64, comptime process_fn: anytype,comptime msg_fmt: []const u8, args: anytype) !void {
+pub fn exitCodeFn(total_items: *u64, comptime process_fn: anytype, comptime msg_fmt: []const u8, args: anytype) !void {
     try process_fn(msg_fmt, args);
     if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
     total_items.* += 1;

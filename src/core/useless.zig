@@ -51,6 +51,24 @@ const CONTAINS_LIST = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEM
     \\ \.ipynb_checkpoints\ .coverage.
 else void;
 
+/// Map of exact filenames to their descriptions for system-generated temporary files
+const FULL_NAME_LIST = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE)
+    \\ .DS_Store desktop.ini ehthumbs.db hiberfil.sys Thumbs.db THUMBS.DB distutils.log pip-log.txt
+    \\ pip-delete-this-directory.txt nosetests.xml coverage.xml .python-version .dmypy.json
+else void;
+
+const FULL_NAME = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) blk: {
+    @setEvalBranchQuota(30_000);
+    var it = std.mem.tokenizeAny(u8, FULL_NAME_LIST, " \n");
+    var n: usize = 0;
+    while (it.next()) |_| n += 1;
+
+    var kvs: [n]struct { []const u8 } = undefined;
+    it.reset();
+    for (&kvs) |*kv| kv.* = .{it.next().?};
+    break :blk std.StaticStringMap(void).initComptime(kvs);
+} else void;
+
 const TEMPORARY_EXTENSIONS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) blk: {
     @setEvalBranchQuota(30_000);
     var it = std.mem.tokenizeAny(u8, TEMPORARY_EXTENSIONS_LIST, " \n");
@@ -75,23 +93,6 @@ const CONTAINS = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORAR
     for (&patterns) |*pattern| { pattern.* = it.next().?; }
     break :blk patterns;
 } else [_][]const u8{};
-
-/// Map of exact filenames to their descriptions for system-generated temporary files
-const FULL_NAME = if (config.COMPTIME_TEMPORARY_FILES or config.COMPTIME_TEMPORARY_FILES_REMOVE) std.StaticStringMap([]const u8).initComptime(.{
-    .{ ".DS_Store"                     , ""                                   },
-    .{ "desktop.ini"                   , ""                                   },
-    .{ "ehthumbs.db"                   , "Windows thumbnail cache (enhanced)" },
-    .{ "hiberfil.sys"                  , ""                                   },
-    .{ "Thumbs.db"                     , "Windows thumbnail cache"            },
-    .{ "THUMBS.DB"                     , "Windows thumbnail cache"            },
-    .{ "distutils.log"                 , ""                                   },
-    .{ "pip-log.txt"                   , ""                                   },
-    .{ "pip-delete-this-directory.txt" , ""                                   },
-    .{ "nosetests.xml"                 , "xUnit test results"                 },
-    .{ "coverage.xml"                  , "Cobertura coverage report"          },
-    .{ ".python-version"               , ""                                   },
-    .{ ".dmypy.json"                   , ""                                   },
-}) else void;
 
 /// Map of legacy/obsolete file extensions to their descriptions
 /// Contains formats from older software, operating systems, and file formats
@@ -426,7 +427,6 @@ test "no duplicate keys" {
 }
 
 // LEGACY_EXTENSIONS_DESCRIPTION, MAGIC_NUMBERS, MAGIC_NUMBERS_KEY, TEMPORARY_EXTENSIONS, TEXT_EXTENSIONS, WINDOWS_RESTRICTIONS
-
 
 test "extension keys are lowercase and start with a dot" {
     for ([_]std.StaticStringMap([]const u8){ LEGACY_EXTENSIONS_DESCRIPTION }) |map| {

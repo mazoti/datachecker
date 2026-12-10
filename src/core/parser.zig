@@ -71,9 +71,7 @@ fn parseJSON(args: anytype) !bool {
     defer globals.init.arena.allocator().free(file_contents);
 
     var parsed: std.json.Parsed(std.json.Value) = std.json.parseFromSlice(std.json.Value, globals.init.arena.allocator(),
-    file_contents, .{}) catch |err| {
-        return parseError(args, err);
-    };
+    file_contents, .{}) catch |err| { return parseError(args, err); };
     defer parsed.deinit();
 
     return parse_ok(args);
@@ -98,16 +96,14 @@ fn parseTarRAM(args: anytype, file_contents: []const u8) !bool {
     // Parse the archive directly from memory.
     var reader = std.Io.Reader.fixed(file_contents);
     var iterator = std.tar.Iterator.init(&reader, .{
-          .file_name_buffer = &name_buffer,
-          .link_name_buffer = &link_buffer,
+        .file_name_buffer = &name_buffer,
+        .link_name_buffer = &link_buffer,
     });
 
     while (iterator.next()) |maybe_entry| {
         const entry = maybe_entry orelse break;
         if (entry.kind != .file) continue;
-    } else |err| {
-        return parseError(args, err);
-    }
+    } else |err| { return parseError(args, err); }
 
     return parse_ok(args);
 }

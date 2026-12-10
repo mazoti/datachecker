@@ -24,6 +24,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
 
     // Iterates through the map in reverse order, this way the list can be removed after processing
     var i: usize = same_size_files_map.count();
+
     while (i > 0) {
         i -= 1;
 

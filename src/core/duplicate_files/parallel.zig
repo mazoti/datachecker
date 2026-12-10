@@ -61,6 +61,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
 
         // Processes each group of files sharing both size AND hash
         var j: usize = sizeAndHash.count();
+
         while (j > 0) {
             j -= 1;
             var removed_list_map: std.array_list.Aligned([]const u8, null) = sizeAndHash.get(sizeAndHash.keys()[j]).?;
@@ -78,8 +79,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
 
 /// Thread-safe worker function that hashes one file and updates shared state
 /// Each worker operates independently until the critical section (map update)
-fn parallelHash(filepath: []const u8, map_hash: *std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8)))
-void {
+fn parallelHash(filepath: []const u8, map_hash: *std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8))) void {
     defer modules.semaphore.post(globals.init.io);
 
     var file_hash: [32]u8 = undefined;
@@ -87,6 +87,7 @@ void {
     // Blake3 chosen for: fast performance, strong collision resistance, streaming capability
     modules.hashFile(std.crypto.hash.Blake3, filepath, &file_hash) catch |err| {
         if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+
         _ = output.err(config.ERROR_HASH_FILE, .{filepath, err}) catch |err_inside| {
             globals.debugPrintError(err_inside);
         };
@@ -95,6 +96,7 @@ void {
 
     const append_data: []const u8 = globals.init.arena.allocator().dupe(u8, filepath) catch |err| {
         if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+
         _ = output.err(config.ERROR_ALLOC_MEM, .{filepath, err}) catch |err_inside| {
             globals.debugPrintError(err_inside);
         };
@@ -114,6 +116,7 @@ void {
         if (map_hash.getPtr(file_hash)) |paths| {
             paths.append(globals.init.arena.allocator(), append_data) catch |err| {
                 if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+
                 _ = output.err(config.ERROR_APPEND_PATH, .{err}) catch |err_inside| {
                     globals.debugPrintError(err_inside);
                 };
@@ -125,6 +128,7 @@ void {
         var path_list: std.array_list.Aligned([]const u8, null) = std.ArrayList([]const u8).empty;
         path_list.append(globals.init.arena.allocator(), append_data) catch |err| {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+
             _ = output.err(config.ERROR_APPEND_PATH, .{err}) catch |err_inside| {
                 globals.debugPrintError(err_inside);
             };
@@ -134,6 +138,7 @@ void {
         // Insert new hash entry into map - subsequent files with same hash will hit Case 1
         map_hash.put(globals.init.arena.allocator(), file_hash, path_list) catch |err| {
             if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_error.store(true, .monotonic);
+
             _ = output.err(config.ERROR_INSERT_HASHMAP, .{err}) catch |err_inside| {
                 globals.debugPrintError(err_inside);
             };
@@ -146,6 +151,7 @@ void {
 /// Memory benefit: early removal reduces peak memory usage before expensive byte comparison phase
 fn removeUniquesHash(map_hash: *std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8))) !void {
     var i: usize = map_hash.count();
+
     while (i > 0) {
         i -= 1;
 

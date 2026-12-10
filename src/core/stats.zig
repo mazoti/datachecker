@@ -49,6 +49,7 @@ pub fn checkWrongDates(args: anytype) !bool {
 
         if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_warning.store(true, .monotonic);
         if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.wrong_dates, config.Status.WARNING, config.WRONG_DATES_WARNING, .{args[0]});
+
         return output.messageSumReturn(true, args[1], output.warning, config.WRONG_DATES_WARNING, .{args[0]});
     }
 
@@ -85,6 +86,7 @@ pub fn dirFileNameSize(args: anytype) !bool {
     if (dir_file_name.len > config.config_parsed.value.MAX_DIR_FILE_NAME_SIZE) {
         if (config.COMPTIME_SYSTEM_EXIT_CODE) globals.exit_warning.store(true, .monotonic);
         if (config.COMPTIME_JSON_OUTPUT) try output.add(&output.output_results.directory_file_name_size, config.Status.WARNING, config.DIRECTORY_FILE_NAME_SIZE_WARNING, .{dir_file_name, config.config_parsed.value.MAX_DIR_FILE_NAME_SIZE});
+
         return output.messageSumReturn(false, args[1], output.warning, config.DIRECTORY_FILE_NAME_SIZE_WARNING, .{dir_file_name, config.config_parsed.value.MAX_DIR_FILE_NAME_SIZE});
     }
 

@@ -44,22 +44,23 @@ const Modules = struct {
 
     fn create(b: *std.Build, target: Resolved, optimize: Optimize) Modules {
         const ahocorasick: *Module = newModule(b, "src/ahocorasick.zig", target, optimize, &.{});
-        const config:      *Module = newModule(b, "src/config.zig",      target, optimize, &.{});
+
+        const config: *Module = newModule(b, "src/config.zig", target, optimize, &.{});
 
         const globals: *Module = newModule(b, "src/globals.zig", target, optimize, &.{
-            .{ .name = "config"      , .module = config          },
+            .{ .name = "config" , .module = config },
         });
 
         const output: *Module = newModule(b, "src/output.zig", target, optimize, &.{
-            .{ .name = "config"      , .module = config          },
-            .{ .name = "globals"     , .module = globals         },
+            .{ .name = "config"  , .module = config  },
+            .{ .name = "globals" , .module = globals },
         });
 
         const data_iterator: *Module = newModule(b, "src/data_iterator.zig", target, optimize, &.{
-            .{ .name = "ahocorasick" , .module = ahocorasick     },
-            .{ .name = "config"      , .module = config          },
-            .{ .name = "globals"     , .module = globals         },
-            .{ .name = "output"      , .module = output          },
+            .{ .name = "ahocorasick" , .module = ahocorasick },
+            .{ .name = "config"      , .module = config      },
+            .{ .name = "globals"     , .module = globals     },
+            .{ .name = "output"      , .module = output      },
         });
 
         const core: *Module = newModule(b, "src/core/core.zig", target, optimize, &.{
@@ -75,11 +76,11 @@ const Modules = struct {
         icon.addWin32ResourceFile(.{ .file = b.path("resources/properties.rc") });
 
         const main: *Module = newModule(b, "src/main.zig", target, optimize, &.{
-            .{ .name = "config"      , .module = config          },
-            .{ .name = "core"        , .module = core            },
-            .{ .name = "globals"     , .module = globals         },
-            .{ .name = "icon"        , .module = icon            },
-            .{ .name = "output"      , .module = output          },
+            .{ .name = "config"  , .module = config  },
+            .{ .name = "core"    , .module = core    },
+            .{ .name = "globals" , .module = globals },
+            .{ .name = "icon"    , .module = icon    },
+            .{ .name = "output"  , .module = output  },
         });
 
         return .{
@@ -96,12 +97,7 @@ const Modules = struct {
 };
 
 fn newModule(b: *std.Build, path: []const u8, target: Resolved, optimize: Optimize, imports: []const Module.Import) *Module {
-    return b.createModule(.{
-        .root_source_file = b.path(path),
-        .target           = target,
-        .optimize         = optimize,
-        .imports          = imports,
-    });
+    return b.createModule(.{ .root_source_file = b.path(path), .target = target, .optimize = optimize, .imports = imports });
 }
 
 fn addDatachecker(b: *std.Build, modules: Modules) *Step.Compile {
@@ -178,6 +174,7 @@ fn deployAllTargets(
     const empty_sha3_sidecar: std.Build.LazyPath = b.addWriteFiles().add("datachecker.xz.sha3_256", "");
 
     var selected: usize = 0;
+
     for (targets) |query| {
         // The triple names the output folder: zig-out/<triple>/ and download/<triple>/.
         const triple: []const u8 = query.zigTriple(b.allocator) catch @panic("OOM");
@@ -189,8 +186,7 @@ fn deployAllTargets(
 
         // Keep the uncompressed builds available through `zig build all`.
         const target_output: *Step.InstallArtifact = b.addInstallArtifact(binary_build, .{
-            .dest_dir = .{ .override = .{ .custom = triple } },
-        });
+            .dest_dir = .{ .override = .{ .custom = triple }}});
         build_all_step.dependOn(&target_output.step);
 
         // Compress the emitted binary on the build host. Writing to stdout
@@ -204,21 +200,13 @@ fn deployAllTargets(
         });
 
         // `-p download` installs these at ./download/<triple>/.
-        const install_xz: *Step.InstallFile = b.addInstallFileWithDir(
-            xz_output,
-            .prefix,
-            b.fmt("{s}/datachecker.xz", .{triple}),
-        );
+        const install_xz: *Step.InstallFile = b.addInstallFileWithDir(xz_output, .prefix, b.fmt("{s}/datachecker.xz", .{triple}));
         deploy_step.dependOn(&install_xz.step);
 
         // Install the empty SHA3-256 sidecar placeholder next to the archive, and only
         // once the archive is installed: a target that fails to build or to compress must
         // not leave behind a folder that holds nothing but the sidecar.
-        const install_sha3_sidecar: *Step.InstallFile = b.addInstallFileWithDir(
-            empty_sha3_sidecar,
-            .prefix,
-            b.fmt("{s}/datachecker.xz.sha3_256", .{triple}),
-        );
+        const install_sha3_sidecar: *Step.InstallFile = b.addInstallFileWithDir(empty_sha3_sidecar, .prefix, b.fmt("{s}/datachecker.xz.sha3_256", .{triple}));
         install_sha3_sidecar.step.dependOn(&install_xz.step);
         deploy_step.dependOn(&install_sha3_sidecar.step);
     }
@@ -234,6 +222,7 @@ fn deployAllTargets(
 /// True when `filters` is empty or when `triple` contains at least one of them.
 fn matchesAny(triple: []const u8, filters: []const []const u8) bool {
     if (filters.len == 0) return true;
+
     for (filters) |filter| {
         if (std.mem.find(u8, triple, filter) != null) return true;
     }

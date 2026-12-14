@@ -73,7 +73,7 @@ fn countItems(base_path: []const u8) !u64 {
         const key: []const u8 = try globals.init.arena.allocator().dupe(u8, base_path);
 
         errdefer globals.init.arena.allocator().free(key);
-        try data_iterator.dir_count.put(key, result);
+        try data_iterator.dir_count.put(globals.init.arena.allocator(), key, result);
     }
 
     return result;

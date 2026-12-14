@@ -135,7 +135,7 @@ fn fetchAdd(absolute_path: []const u8) !std.Io.File.Stat {
         const key: []const u8 = try globals.init.arena.allocator().dupe(u8, absolute_path);
         errdefer globals.init.arena.allocator().free(key);
 
-        try file_stats.put(key, stat);
+        try file_stats.put(globals.init.arena.allocator(), key, stat);
     }
 
     return stat;

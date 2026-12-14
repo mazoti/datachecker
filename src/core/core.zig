@@ -40,8 +40,8 @@ pub var group:     IoGroup     = if (Parallel) .init else {};
 pub var now: std.Io.Timestamp = .zero;
 
 pub fn init() !void {
-    data_iterator.file_stats = data_iterator.FileStatMap.init(globals.init.arena.allocator());
-    data_iterator.dir_count  = std.StringHashMap(usize).init(globals.init.arena.allocator());
+    data_iterator.file_stats = .empty;
+    data_iterator.dir_count  = .empty;
 
     if (config.COMPTIME_OWNERSHIPS_PERMISSIONS) {
         if (config.config_parsed.value.OWNERSHIPS_PERMISSIONS) try loadGID_UID();
@@ -497,7 +497,9 @@ pub fn getExtensionLowercase(filepath: []const u8) ?[]const u8 {
     // Bounds check before lowercasing
     if (extension.len == 0 or extension.len > globals.buffer.len) return null;
 
-    return std.ascii.lowerString(globals.buffer[0..extension.len], extension);
+    const outp = globals.buffer[0..extension.len];
+    std.ascii.lowerString(outp, extension);
+    return outp;
 }
 
 /// Compute cryptographic hash of file by processesing file in chunks
@@ -634,5 +636,5 @@ fn loadGID_UID() !void {
 fn cleanMap(map: anytype) void {
     var iterator = map.iterator();
     while (iterator.next()) |entry| { globals.init.arena.allocator().free(entry.key_ptr.*); }
-    map.deinit();
+    map.deinit(globals.init.arena.allocator());
 }

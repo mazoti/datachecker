@@ -39,7 +39,6 @@ const Modules = struct {
     core:          *Module,
     data_iterator: *Module,
     globals:       *Module,
-    icon:          *Module,
     main:          *Module,
     output:        *Module,
 
@@ -72,15 +71,10 @@ const Modules = struct {
             .{ .name = "output"        , .module = output        },
         });
 
-        // Required to set an icon on Windows
-        const icon: *Module = newModule(b, "src/empty.zig", target, optimize, &.{});
-        icon.addWin32ResourceFile(.{ .file = b.path("resources/properties.rc") });
-
         const main: *Module = newModule(b, "src/main.zig", target, optimize, &.{
             .{ .name = "config"  , .module = config  },
             .{ .name = "core"    , .module = core    },
             .{ .name = "globals" , .module = globals },
-            .{ .name = "icon"    , .module = icon    },
             .{ .name = "output"  , .module = output  },
         });
 
@@ -90,7 +84,6 @@ const Modules = struct {
             .core          = core,
             .data_iterator = data_iterator,
             .globals       = globals,
-            .icon          = icon,
             .main          = main,
             .output        = output,
         };

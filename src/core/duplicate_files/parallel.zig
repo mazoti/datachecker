@@ -14,8 +14,7 @@ const output        = @import("output");
 const std           = @import("std");
 
 pub fn check(total_items: *u64, remove_duplicate: bool) !void {
-    var same_size_files_map: std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8))
-        = std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8)){};
+    var same_size_files_map: std.array_hash_map.Auto(usize, std.ArrayList([]const u8)) = .empty;
     defer common.cleanHashMap(usize, &same_size_files_map);
 
     try common.groupFileBySize(&same_size_files_map);
@@ -43,8 +42,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
         var removed_list: std.array_list.Aligned([]const u8, null) = same_size_files_map.get(key).?;
         defer common.cleanArrayMap(usize, &removed_list, &same_size_files_map, &key);
 
-        var sizeAndHash: std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8))
-            = std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8)){};
+        var sizeAndHash: std.array_hash_map.Auto([32]u8, std.ArrayList([]const u8)) = .empty;
         defer common.cleanHashMap([32]u8, &sizeAndHash);
 
         // Parallel hashing: most CPU-intensive phase, benefits greatly from multi-threading
@@ -79,7 +77,7 @@ pub fn check(total_items: *u64, remove_duplicate: bool) !void {
 
 /// Thread-safe worker function that hashes one file and updates shared state
 /// Each worker operates independently until the critical section (map update)
-fn parallelHash(filepath: []const u8, map_hash: *std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8))) void {
+fn parallelHash(filepath: []const u8, map_hash: *std.array_hash_map.Auto([32]u8, std.ArrayList([]const u8))) void {
     defer modules.semaphore.post(globals.init.io);
 
     var file_hash: [32]u8 = undefined;
@@ -149,7 +147,7 @@ fn parallelHash(filepath: []const u8, map_hash: *std.AutoArrayHashMapUnmanaged([
 /// Prune the hash map by removing singleton entries (files with unique hashes)
 /// Optimization: files that hash to a unique value cannot have duplicates, so exclude from further processing
 /// Memory benefit: early removal reduces peak memory usage before expensive byte comparison phase
-fn removeUniquesHash(map_hash: *std.AutoArrayHashMapUnmanaged([32]u8, std.ArrayList([]const u8))) !void {
+fn removeUniquesHash(map_hash: *std.array_hash_map.Auto([32]u8, std.ArrayList([]const u8))) !void {
     var i: usize = map_hash.count();
 
     while (i > 0) {

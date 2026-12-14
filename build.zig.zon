@@ -2,7 +2,7 @@
     .name = .datachecker,
     .version = "0.3.2",
     .fingerprint = 0xc01ad948176ced7d, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.18.0-dev.1452+1261d08ff",
+    .minimum_zig_version = "0.18.0-dev.1813+f034c7617",
     .paths = .{
         "build.zig",
         "build.zig.zon",

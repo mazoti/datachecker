@@ -30,13 +30,13 @@ pub fn cleanArrayList(array_list: *std.ArrayList(std.ArrayList([]u8))) void {
 
 /// Cleans up and removes a specific entry from the map
 /// Used during removeUniques to clean up single-file entries
-pub fn cleanArrayMap(comptime T: type, removed_list: *std.ArrayList([]const u8), same_size_files_map: *std.AutoArrayHashMapUnmanaged(T, std.ArrayList([]const u8)), key: *const T) void {
+pub fn cleanArrayMap(comptime T: type, removed_list: *std.ArrayList([]const u8), same_size_files_map: *std.array_hash_map.Auto(T, std.ArrayList([]const u8)), key: *const T) void {
     cleanList(std.ArrayList([]const u8), removed_list);
     _ = same_size_files_map.swapRemove(key.*);
 }
 
 /// Cleans up a hash map and free all its memory
-pub fn cleanHashMap(comptime T: type, map: *std.AutoArrayHashMapUnmanaged(T, std.ArrayList([]const u8))) void {
+pub fn cleanHashMap(comptime T: type, map: *std.array_hash_map.Auto(T, std.ArrayList([]const u8))) void {
     var iter = map.iterator();
     while (iter.next()) |entry| { cleanList(std.ArrayList([]const u8), entry.value_ptr); }
     map.deinit(globals.init.arena.allocator());
@@ -50,7 +50,7 @@ fn cleanList(comptime T: type, list: *T) void {
 
 /// Groups files by their size into a hash map
 /// Uses cache-first strategy to avoid redundant filesystem stat calls
-pub fn groupFileBySize(map: *std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8))) !void {
+pub fn groupFileBySize(map: *std.array_hash_map.Auto(usize, std.ArrayList([]const u8))) !void {
     var total_items: u64 = 0;
     var fi: data_iterator.FileIterator = try data_iterator.FileIterator.init();
     defer fi.deinit();
@@ -60,11 +60,11 @@ pub fn groupFileBySize(map: *std.AutoArrayHashMapUnmanaged(usize, std.ArrayList(
     }
 }
 
-fn groupFileBySizeCore(stat: *const std.Io.File.Stat, map: *std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8)), absolute_path: []const u8) !void {
+fn groupFileBySizeCore(stat: *const std.Io.File.Stat, map: *std.array_hash_map.Auto(usize, std.ArrayList([]const u8)), absolute_path: []const u8) !void {
     // Ignore empty files
     if (stat.size == 0) return;
 
-    const gop: std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8)).GetOrPutResult = try map.getOrPut(globals.init.arena.allocator(), @intCast(stat.size));
+    const gop = try map.getOrPut(globals.init.arena.allocator(), @intCast(stat.size));
     if (!gop.found_existing) gop.value_ptr.* = std.ArrayList([]const u8).empty;
 
     const data: []const u8 = try globals.init.arena.allocator().dupe(u8, absolute_path);
@@ -125,7 +125,7 @@ pub fn remove_parallel(total_items: *u64) !bool {
 }
 
 /// Removes files with unique sizes to reduce memory and processing
-pub fn removeUniques(map: *std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8))) !void {
+pub fn removeUniques(map: *std.array_hash_map.Auto(usize, std.ArrayList([]const u8))) !void {
     var i: usize = map.count();
     while (i > 0) {
         i -= 1;

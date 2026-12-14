@@ -12,8 +12,7 @@ const std           = @import("std");
 // Finds all duplicated files using a single thread
 pub fn check(total_items: *u64, remove_duplicate: bool) !void {
     // Creates a map to group files by their size (key: file size, value: list of file paths)
-    var same_size_files_map: std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8))
-        = std.AutoArrayHashMapUnmanaged(usize, std.ArrayList([]const u8)){};
+    var same_size_files_map: std.array_hash_map.Auto(usize, std.ArrayList([]const u8)) = .empty;
     defer common.cleanHashMap(usize, &same_size_files_map);
 
     // Puts files with same sizes in the same array

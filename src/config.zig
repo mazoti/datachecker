@@ -455,7 +455,7 @@ const links_on:     bool = COMPTIME_LINKS_SHORTCUTS or COMPTIME_LINKS_SHORTCUTS_
 const temp_on:      bool = COMPTIME_TEMPORARY_FILES or COMPTIME_TEMPORARY_FILES_REMOVE;
 
 /// Spacing constant for alignment - matches the largest header string size in output
-pub const ALIGNED_SPACES: u32 = 52;
+pub const ALIGNED_SPACES: u32 = 58;
 
 pub const HEADER_START = if (COMPTIME_STDOUT) "DataChecker v"                                            else "";
 pub const HEADER_END   = if (COMPTIME_STDOUT) " by Marcos Mazoti - https://mazoti.github.io/datachecker" else "";
@@ -566,12 +566,12 @@ pub const DIR_FILE_NAME_SIZE_HEADER          = header("Looking for long names...
 pub const DUPLICATE_CHARS_FILES_HEADER       = header("Looking for duplicate characters...");
 pub const DUPLICATE_FILES_HEADER             = header("Looking for duplicate files...");
 pub const DUPLICATE_FILES_PARALLEL_HEADER    = header("Looking for duplicate files in parallel...");
-pub const FILES_NEWER_ATIME_HEADER           = header("Looking for files with newer access time...");
-pub const FILES_NEWER_CTIME_HEADER           = header("Looking for files with newer change time...");
-pub const FILES_NEWER_MTIME_HEADER           = header("Looking for files with newer modified time...");
-pub const FILES_OLDER_ATIME_HEADER           = header("Looking for files with older access time...");
-pub const FILES_OLDER_CTIME_HEADER           = header("Looking for files with older change time...");
-pub const FILES_OLDER_MTIME_HEADER           = header("Looking for files with older modified time...");
+pub const FILES_NEWER_ATIME_HEADER           = header("Looking for files and folders with newer access time...");
+pub const FILES_NEWER_CTIME_HEADER           = header("Looking for files and folders with newer change time...");
+pub const FILES_NEWER_MTIME_HEADER           = header("Looking for files and folders with newer modified time...");
+pub const FILES_OLDER_ATIME_HEADER           = header("Looking for files and folders with older access time...");
+pub const FILES_OLDER_CTIME_HEADER           = header("Looking for files and folders with older change time...");
+pub const FILES_OLDER_MTIME_HEADER           = header("Looking for files and folders with older modified time...");
 pub const LINKS_SHORTCUTS_HEADER             = header("Looking for links and shortcuts...");
 pub const EMPTY_DIRECTORIES_HEADER           = header("Looking for empty directories...");
 pub const EMPTY_FILES_HEADER                 = header("Looking for empty files...");

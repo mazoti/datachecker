@@ -272,7 +272,7 @@ pub fn debugInfo(args: anytype) !bool {
     // ELF executable
     if (std.mem.eql(u8, chunk[0..4], "\x7F\x45\x4C\x46")) {
         var elf_file = try std.debug.ElfFile.load(globals.init.arena.allocator(), globals.init.io, input_file, &.{}, &std.debug.ElfFile.DebugInfoSearchPaths.none);
-        defer elf_file.deinit(globals.init.arena.allocator());
+        defer elf_file.deinit(globals.init.arena.allocator(), globals.init.io);
 
         if (elf_file.dwarf != null or elf_file.symtab != null) try debug_warning(args);
         return false;
@@ -315,7 +315,7 @@ pub fn debugInfo(args: anytype) !bool {
 
             for ([_]std.Target.Cpu.Arch{ .x86_64, .aarch64 }) |arch| {
                 var macho_file = std.debug.MachOFile.load(globals.init.arena.allocator(), globals.init.io, args[0], arch) catch continue;
-                defer macho_file.deinit(globals.init.arena.allocator());
+                defer macho_file.deinit(globals.init.arena.allocator(), globals.init.io);
 
                 for (macho_file.symbols) |sym| {
                     _ = macho_file.getDwarfForAddress(globals.init.arena.allocator(), globals.init.io, sym.addr) catch continue;
